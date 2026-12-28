@@ -1,20 +1,46 @@
 package com.mcxtraders.polydock
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mcxtraders.polydock.bridge.BlenderBridgeClient
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,32 +51,236 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun PolyDockTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(), content = content)
+    val colors = darkColorScheme(
+        primary = Color(0xFFB6F36B),
+        onPrimary = Color(0xFF17210A),
+        secondary = Color(0xFF9AA4B2),
+        background = Color(0xFF090B0F),
+        surface = Color(0xFF141820),
+        surfaceVariant = Color(0xFF202733),
+        onSurface = Color(0xFFE8ECF2)
+    )
+    MaterialTheme(colorScheme = colors, content = content)
 }
 
 @Composable
 private fun PolyDockHome() {
+    val context = LocalContext.current
+    val activity = context as ComponentActivity
+    val preferences = remember { context.getSharedPreferences("polydock_workspace", 0) }
+    var projectUri by remember {
+        mutableStateOf(preferences.getString("project_tree_uri", null))
+    }
+    var assetLabel by remember { mutableStateOf("No asset selected") }
+    var bridgeState by remember { mutableStateOf("Not connected") }
+    var bridgeDetails by remember { mutableStateOf("Open Blender with the PolyDock Bridge add-on enabled, then test the connection.") }
+    var isChecking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            projectUri = uri.toString()
+            preferences.edit().putString("project_tree_uri", uri.toString()).apply()
+        }
+    }
+
+    val assetPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            assetLabel = uri.lastPathSegment?.substringAfterLast('/') ?: "Asset selected"
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.Start
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("PolyDock", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Your Android creative workstation",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 8.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("PolyDock", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    Text("Creative workstation for Android", color = MaterialTheme.colorScheme.secondary)
+                }
+                Text("0.2 · FOUNDATION", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2420))
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("YOUR CREATIVE PIPELINE", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB6F36B))
+                    Text("Model in Blender. Build in RuStudio.", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "One workspace for 3D assets, Roblox projects, and AI-assisted development.",
+                        color = Color(0xFFC4CEC7),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+
+            SectionHeading("ENGINES")
+            EngineCard(
+                title = "Blender ARM64",
+                subtitle = "3D modeling · materials · rigging · animation",
+                status = "Runtime integration pending",
+                detail = "PolyDock's allowlisted scene bridge is prepared. A compatible Android Blender build is still required."
             )
+            EngineCard(
+                title = "RuStudio",
+                subtitle = "Roblox editor · Luau · physics · play testing",
+                status = "Upstream Android engine identified",
+                detail = "The current plan is native engine integration after packaging, lifecycle, and GPL-3.0 review."
+            )
+            EngineCard(
+                title = "Claude Code Assistant",
+                subtitle = "Read-only code analysis · explanations · patch suggestions",
+                status = "Assistant mode",
+                detail = "No silent file edits or terminal execution. Service availability and supported integration must be verified."
+            )
+
+            SectionHeading("PROJECT WORKSPACE")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Shared project folder", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        projectUri?.let { "Folder permission saved" } ?: "Choose a project folder. PolyDock stores the Android document permission.",
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (projectUri == null) "Choose project folder" else "Change project folder")
+                    }
+                    Text("Asset handoff", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(assetLabel, color = MaterialTheme.colorScheme.secondary)
+                    OutlinedButton(
+                        onClick = { assetPicker.launch(arrayOf("*/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Select 3D asset to import") }
+                    Text(
+                        "File selection is available now; automated export/import conversion is not yet implemented.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+
+            SectionHeading("BLENDER MCP BRIDGE")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Local scene connection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        Text(bridgeState, color = if (bridgeState == "Connected") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
+                    }
+                    Text(bridgeDetails, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                isChecking = true
+                                bridgeState = "Checking…"
+                                val result = BlenderBridgeClient().inspectScene()
+                                result.onSuccess {
+                                    bridgeState = "Connected"
+                                    bridgeDetails = "Blender scene response received:\n$it"
+                                }.onFailure {
+                                    bridgeState = "Not connected"
+                                    bridgeDetails = it.message ?: "No Blender bridge response."
+                                }
+                                isChecking = false
+                            }
+                        },
+                        enabled = !isChecking,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (isChecking) "Checking bridge…" else "Test Blender connection") }
+                    Text(
+                        "Tools are allowlisted. Arbitrary Python execution is intentionally disabled; destructive object deletion requires explicit confirmation.",
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            SectionHeading("CURRENT BUILD STATUS")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusLine("Android shell", "Implemented")
+                    StatusLine("Workspace folder grant", "Implemented")
+                    StatusLine("Blender loopback bridge", "Code added · device test pending")
+                    StatusLine("RuStudio embedding", "Not implemented")
+                    StatusLine("Blender runtime bundling", "Not implemented")
+                    StatusLine("Single-APK release", "Not verified")
+                }
+            }
             Text(
-                "Workspace foundation · M1",
-                style = MaterialTheme.typography.labelMedium,
+                "PolyDock is an early engineering build. Engine integrations are not represented as complete until they pass device tests.",
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(top = 24.dp)
+                modifier = Modifier.padding(bottom = 20.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun SectionHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun EngineCard(title: String, subtitle: String, status: String, detail: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+            Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+            Text(detail, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodySmall)
+        Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
     }
 }
