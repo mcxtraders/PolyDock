@@ -1,0 +1,71 @@
+name: RuStudio ARM64 native build audit
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rustudio-arm64:
+    name: Build pinned RuStudio Android native library
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out PolyDock
+        uses: actions/checkout@v4
+
+      - name: Check out pinned RuStudio source
+        uses: actions/checkout@v4
+        with:
+          repository: rustudio-org/rustudio
+          ref: 7f68735b0b5162ea98251f7f46ccb14970c3c3f1
+          path: upstream/rustudio
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools ndk;27.2.12479018
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Build RuStudio ARM64 shared library
+        working-directory: upstream/rustudio
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang
+          CC_aarch64_linux_android: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang
+          CXX_aarch64_linux_android: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang++
+          AR_aarch64_linux_android: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
+        run: |
+          cargo build --locked -p rustudio-android --profile release-android --target aarch64-linux-android
+          test -s target/aarch64-linux-android/release-android/librustudio_android.so
+          file target/aarch64-linux-android/release-android/librustudio_android.so
+          ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -h target/aarch64-linux-android/release-android/librustudio_android.so
+          ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -l target/aarch64-linux-android/release-android/librustudio_android.so
+
+      - name: Stage native library
+        run: |
+          mkdir -p app/build/rustudio-native/arm64-v8a
+          cp upstream/rustudio/target/aarch64-linux-android/release-android/librustudio_android.so app/build/rustudio-native/arm64-v8a/
+
+      - name: Upload native library audit artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustudio-native-arm64-audit
+          path: app/build/rustudio-native/arm64-v8a/librustudio_android.so
+          if-no-files-found: error
+          retention-days: 7
