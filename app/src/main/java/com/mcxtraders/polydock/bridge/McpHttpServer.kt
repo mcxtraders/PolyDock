@@ -4,7 +4,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
-import io.ktor.server.engine.ApplicationEngine
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.cio.CIO
 import io.ktor.server.request.receiveText
@@ -26,7 +27,7 @@ class McpHttpServer(
     private val host: String = "127.0.0.1",
     private val port: Int = 8766
 ) {
-    private var engine: ApplicationEngine? = null
+    private var engine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
 
     @Synchronized
     fun start() {
