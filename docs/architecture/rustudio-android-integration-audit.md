@@ -22,7 +22,7 @@ The upstream `tools/android/build-apk.sh` script performs a custom Android packa
 4. Compile upstream Java sources into DEX. These include the NativeActivity and its Android integration classes.
 5. Compile/link Android resources and manifest with `aapt2`, then package, align, and sign the APK.
 
-The manifest also declares upstream permissions, a DocumentsProvider, and a keep-alive foreground service. Those declarations and their implementation classes must be reviewed and reconciled rather than copied blindly into PolyDock.
+The custom build compiles all Java files in `tools/android/java/io/github/rippelz/rustudio/`. The source inventory confirmed these integration classes: `RustudioActivity.java` (NativeActivity and JNI-facing Android APIs), `RustudioDocumentsProvider.java` (DocumentsUI bridge), `KeepAliveService.java` (foreground keep-alive service), `BrowserPanel.java` (WebView panel), and `DeviceDiscovery.java` (local-network discovery). The manifest declares the Activity, provider, and service; the build script compiles the complete Java source folder, so all five classes must be included even when some are not manifest components. The manifest also declares upstream permissions and a data-extraction XML resource. Those declarations and implementation classes must be reviewed and reconciled rather than copied blindly into PolyDock.
 
 The native build script targets Android API 28. The manifest sets minSdk 28 and targetSdk 35. PolyDock currently targets minSdk 26, so the combined application must raise minSdk to at least 28 or build a deliberate compatibility adaptation; do not silently retain 26.
 
@@ -47,7 +47,7 @@ A common project directory requires a deliberate storage bridge and conflict pol
 ### ABI and device compatibility
 
 - Upstream script's default ABI is `arm64-v8a`.
-- Upstream native build adds `-Wl,-z,max-page-size=16384` for 64-bit Android shared libraries.
+- Upstream native build adds `-Wl,-z,max-page-size=16384` for 64-bit Android shared libraries. This is an explicit packaging requirement for newer Android devices using 16 KB memory pages.
 - Upstream uses wgpu with Android NativeActivity support. Vulkan/GLES availability and driver behavior still require device testing.
 - PolyDock's initial ARM64-only packaging is aligned with the upstream default ABI, but the merged APK must include every native dependency and runtime asset required by the upstream library.
 
