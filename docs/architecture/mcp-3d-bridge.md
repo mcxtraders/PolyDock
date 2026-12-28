@@ -18,7 +18,7 @@ Expose a small, reviewable set of Blender scene tools to PolyDock's assistant la
 
 The upstream Blender Lab MCP server documents that it can execute LLM-generated Python without guards in place to protect user data. PolyDock does not expose arbitrary Python, shell commands, eval, file deletion, or unrestricted filesystem paths through this bridge.
 
-The allowlist is enforced on both the Android side and inside the Blender add-on. The add-on listens on IPv4 loopback only. It is intended for same-device communication. Do not change the bind address to `0.0.0.0` or expose the port to a LAN. Request size and wait time are bounded.
+The allowlist is enforced on both the Android side and inside the Blender add-on. The app generates a temporary 256-bit pairing token; paste it into the add-on preferences before starting the listener. The token changes when PolyDock restarts. Requests are checked with a constant-time comparison. The add-on listens on IPv4 loopback only. It is intended for same-device communication. Do not change the bind address to `0.0.0.0` or expose the port to a LAN. Request size and wait time are bounded.
 
 ## Bridge protocol
 
