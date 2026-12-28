@@ -1,4 +1,4 @@
-name: Android foundation validation
+name: PolyDock Android + RuStudio integration
 
 on:
   push:
@@ -12,11 +12,19 @@ permissions:
 
 jobs:
   debug-build:
-    name: Test and assemble ARM64 debug APK
+    name: Test and assemble integrated ARM64 debug APK
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out PolyDock
         uses: actions/checkout@v4
+
+      - name: Check out pinned RuStudio source
+        uses: actions/checkout@v4
+        with:
+          repository: rustudio-org/rustudio
+          ref: 7f68735b0b5162ea98251f7f46ccb14970c3c3f1
+          path: upstream/rustudio
+          persist-credentials: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -32,26 +40,66 @@ jobs:
       - name: Validate Blender add-on syntax
         run: python -m py_compile integrations/blender_addon/polydock_bridge.py
 
-      - name: Set up Android SDK
+      - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
       - name: Install Android SDK packages
-        run: sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+        run: |
+          sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018'
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Build and stage RuStudio Android runtime
+        working-directory: upstream/rustudio
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
+          export CXX_aarch64_linux_android="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang++"
+          export AR_aarch64_linux_android="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          cargo build --locked -p rustudio-android --profile release-android --target aarch64-linux-android
+          test -s target/aarch64-linux-android/release-android/librustudio_android.so
+          cd "$GITHUB_WORKSPACE"
+          STAGE="app/src/main/rustudioGenerated"
+          mkdir -p "$STAGE/java" "$STAGE/assets/resources" "$STAGE/jniLibs/arm64-v8a" "$STAGE/res/xml"
+          cp -R upstream/rustudio/tools/android/java/io "$STAGE/java/"
+          cp upstream/rustudio/target/aarch64-linux-android/release-android/librustudio_android.so "$STAGE/jniLibs/arm64-v8a/"
+          cp upstream/rustudio/api-dump.json "$STAGE/assets/resources/"
+          if [ -d upstream/rustudio/plugins ]; then cp -R upstream/rustudio/plugins "$STAGE/assets/resources/plugins"; fi
+          cp upstream/rustudio/tools/android/data_extraction_rules.xml "$STAGE/res/xml/"
+          mkdir -p "$STAGE/assets/licenses"
+          cp upstream/rustudio/LICENSE "$STAGE/assets/licenses/RUSTUDIO-GPL-3.0.txt"
+          test -s "$STAGE/java/io/github/rippelz/rustudio/RustudioActivity.java"
+          test -s "$STAGE/jniLibs/arm64-v8a/librustudio_android.so"
+          test -s "$STAGE/assets/resources/api-dump.json"
 
       - name: Set up Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
 
-      - name: Run unit tests and assemble debug APK
+      - name: Run unit tests and assemble integrated debug APK
         run: gradle --no-daemon clean testDebugUnitTest assembleDebug
 
-      - name: Upload debug APK
+      - name: Verify RuStudio payload inside APK
+        run: |
+          APK="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -n "$APK"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
+          unzip -l "$APK" | grep -q 'classes'
+          unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
+          unzip -l "$APK" | grep -q 'assets/licenses/RUSTUDIO-GPL-3.0.txt'
+          echo "Integrated RuStudio payload is present in $APK"
+
+      - name: Upload integrated debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: polydock-debug-arm64
+          name: polydock-rustudio-arm64-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
