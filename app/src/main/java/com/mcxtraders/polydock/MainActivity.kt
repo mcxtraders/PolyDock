@@ -1,5 +1,7 @@
 package com.mcxtraders.polydock
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.security.SecureRandom
 import com.mcxtraders.polydock.bridge.BlenderBridgeClient
 import kotlinx.coroutines.launch
 
@@ -72,6 +75,7 @@ private fun PolyDockHome() {
         mutableStateOf(preferences.getString("project_tree_uri", null))
     }
     var assetLabel by remember { mutableStateOf("No asset selected") }
+    val pairingToken = remember { newBridgeToken() }
     var bridgeState by remember { mutableStateOf("Not connected") }
     var bridgeDetails by remember { mutableStateOf("Open Blender with the PolyDock Bridge add-on enabled, then test the connection.") }
     var isChecking by remember { mutableStateOf(false) }
@@ -210,7 +214,7 @@ private fun PolyDockHome() {
                             scope.launch {
                                 isChecking = true
                                 bridgeState = "Checking…"
-                                val result = BlenderBridgeClient().inspectScene()
+                                val result = BlenderBridgeClient(token = pairingToken).inspectScene()
                                 result.onSuccess {
                                     bridgeState = "Connected"
                                     bridgeDetails = "Blender scene response received:\n$it"
@@ -224,8 +228,21 @@ private fun PolyDockHome() {
                         enabled = !isChecking,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (isChecking) "Checking bridge…" else "Test Blender connection") }
+                    Text("Pairing token", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Tools are allowlisted. Arbitrary Python execution is intentionally disabled; destructive object deletion requires explicit confirmation.",
+                        pairingToken,
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard.setPrimaryClip(ClipData.newPlainText("PolyDock Blender pairing token", pairingToken))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Copy pairing token") }
+                    Text(
+                        "Paste this token into the PolyDock Bridge add-on preferences in Blender. The token is temporary and changes when PolyDock restarts. Tools are allowlisted; arbitrary Python execution is disabled.",
                         color = MaterialTheme.colorScheme.secondary,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -283,4 +300,11 @@ private fun StatusLine(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodySmall)
         Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
     }
+}
+
+
+private fun newBridgeToken(): String {
+    val bytes = ByteArray(32)
+    SecureRandom().nextBytes(bytes)
+    return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
