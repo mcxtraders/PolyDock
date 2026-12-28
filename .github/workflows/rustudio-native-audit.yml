@@ -1,10 +1,6 @@
 name: RuStudio ARM64 native build audit
 
 on:
-  push:
-    branches: [main, "feat/**"]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
