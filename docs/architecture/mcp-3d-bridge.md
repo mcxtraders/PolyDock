@@ -4,9 +4,11 @@
 
 Expose a small, reviewable set of Blender scene tools to PolyDock's assistant layer. Blender remains the 3D authoring engine; RuStudio remains the Roblox editor/runtime. PolyDock coordinates project access and asset handoff.
 
-## Current implementation in this branch
+## Current implementation
 
 - `BlenderToolPolicy` defines the Android-side allowlist and validates arguments.
+- `McpToolCatalog` publishes MCP tool schemas.
+- `McpRequestDispatcher` handles JSON-RPC `initialize`, `ping`, `tools/list`, and `tools/call`.
 - `BlenderBridgeClient` connects only to `127.0.0.1:8765` using line-delimited JSON.
 - `integrations/blender_addon/polydock_bridge.py` is a Blender add-on that binds only to loopback, queues requests, and runs Blender API operations from Blender's main-thread timer.
 - Initial tools: `scene.inspect`, `object.create_primitive`, `object.set_transform`, `object.duplicate`, and `object.delete`.
@@ -14,11 +16,11 @@ Expose a small, reviewable set of Blender scene tools to PolyDock's assistant la
 
 ## Security model
 
-The upstream Blender Lab MCP server documents that it can execute LLM-generated Python without guards. PolyDock does not expose arbitrary Python, shell commands, eval, file deletion, or unrestricted filesystem paths through this bridge. The allowlist is enforced on both the Android side and inside the Blender add-on.
+The upstream Blender Lab MCP server documents that it can execute LLM-generated Python without guards in place to protect user data. PolyDock does not expose arbitrary Python, shell commands, eval, file deletion, or unrestricted filesystem paths through this bridge.
 
-The add-on listens on IPv4 loopback only. It is intended for same-device communication. Do not change the bind address to `0.0.0.0` or expose the port to a LAN. The request size and wait time are bounded.
+The allowlist is enforced on both the Android side and inside the Blender add-on. The add-on listens on IPv4 loopback only. It is intended for same-device communication. Do not change the bind address to `0.0.0.0` or expose the port to a LAN. Request size and wait time are bounded.
 
-## Protocol
+## Bridge protocol
 
 One request per TCP connection, UTF-8 JSON followed by a newline:
 
@@ -38,9 +40,16 @@ Error response:
 {"ok":false,"error":"Tool is not allowlisted"}
 ```
 
-## MCP host adapter
+## MCP protocol
 
-The tool policy is the boundary for a future MCP host adapter. A compliant MCP transport must map its `tools/list` and `tools/call` requests to this same allowlist; it must not add an arbitrary-code tool. The current Android client is a bridge client/probe, not yet a complete MCP server or an integrated Claude Code connection.
+The transport-neutral dispatcher supports:
+- `initialize`
+- `notifications/initialized`
+- `ping`
+- `tools/list`
+- `tools/call`
+
+It publishes the five allowlisted tools and routes calls through the same validation policy. It is not yet exposed through a complete MCP stdio or Streamable HTTP transport, and it is not yet connected to Claude Code or another assistant runtime. Do not describe this as a finished end-to-end MCP server until that transport and client connection are implemented and tested.
 
 ## Blender Android integration caveat
 
