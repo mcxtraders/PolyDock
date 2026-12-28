@@ -178,7 +178,7 @@ private fun PolyDockHome() {
             EngineCard(
                 title = "RuStudio",
                 subtitle = "Roblox editor · Luau · physics · play testing",
-                status = "NativeActivity packaging in progress",
+                status = "Packaged · device QA pending",
                 detail = "RuStudio is bundled as a separate native editor Activity. First launch and on-device stability still require device QA."
             )
             Button(
