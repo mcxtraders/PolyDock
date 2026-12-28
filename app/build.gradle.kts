@@ -21,7 +21,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    packaging { jniLibs { useLegacyPackaging = false } }
+    sourceSets {
+        getByName("main") {
+            java.srcDir("src/main/rustudioGenerated/java")
+            assets.srcDir("src/main/rustudioGenerated/assets")
+            jniLibs.srcDir("src/main/rustudioGenerated/jniLibs")
+            res.srcDir("src/main/rustudioGenerated/res")
+        }
+    }
+    packaging { jniLibs { useLegacyPackaging = true } }
 }
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
