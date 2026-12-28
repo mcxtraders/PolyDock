@@ -30,6 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.security.SecureRandom
 import com.mcxtraders.polydock.bridge.BlenderBridgeClient
+import com.mcxtraders.polydock.bridge.McpHttpServer
+import com.mcxtraders.polydock.bridge.McpRequestDispatcher
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -76,6 +80,21 @@ private fun PolyDockHome() {
     }
     var assetLabel by remember { mutableStateOf("No asset selected") }
     val pairingToken = remember { newBridgeToken() }
+    val mcpServer = remember(pairingToken) {
+        McpHttpServer(
+            dispatcher = McpRequestDispatcher(BlenderBridgeClient(token = pairingToken)),
+            bearerToken = pairingToken
+        )
+    }
+    var mcpState by remember { mutableStateOf("Starting…") }
+    LaunchedEffect(mcpServer) {
+        runCatching { mcpServer.start() }
+            .onSuccess { mcpState = "Listening on 127.0.0.1:8766/mcp" }
+            .onFailure { mcpState = "Unavailable: ${it.message ?: "startup failed"}" }
+    }
+    DisposableEffect(mcpServer) {
+        onDispose { mcpServer.stop() }
+    }
     var bridgeState by remember { mutableStateOf("Not connected") }
     var bridgeDetails by remember { mutableStateOf("Open Blender with the PolyDock Bridge add-on enabled, then test the connection.") }
     var isChecking by remember { mutableStateOf(false) }
@@ -194,6 +213,20 @@ private fun PolyDockHome() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
+                }
+            }
+
+            SectionHeading("MCP SERVER")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Streamable HTTP · local only", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(mcpState, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                    Text("POST http://127.0.0.1:8766/mcp", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                    Text("Authorization: Bearer [pairing token]", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                    Text("The endpoint is reachable only from this Android device. GET/SSE and remote network access are not enabled.", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
 
