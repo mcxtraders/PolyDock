@@ -2,7 +2,7 @@ name: Android foundation validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   debug-build:
-    name: Assemble ARM64 debug APK
+    name: Test and assemble ARM64 debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -23,6 +23,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate Blender add-on syntax
+        run: python -m py_compile integrations/blender_addon/polydock_bridge.py
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -37,8 +45,8 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Validate and assemble debug APK
-        run: gradle --no-daemon clean assembleDebug
+      - name: Run unit tests and assemble debug APK
+        run: gradle --no-daemon clean testDebugUnitTest assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
