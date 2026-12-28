@@ -75,17 +75,21 @@ def _execute(tool, args):
         if primitive not in operators:
             raise ValueError("Unsupported primitive")
         location = _vector(args.get("location"), "location", -10000, 10000)
-        operators[primitive](location=location or (0, 0, 0))
-        obj = bpy.context.object
         requested_name = args.get("name")
         if requested_name is not None:
-            obj.name = _safe_name(requested_name, "name")
+            requested_name = _safe_name(requested_name, "name")
+        operators[primitive](location=location or (0, 0, 0))
+        obj = bpy.context.object
+        if requested_name is not None:
+            obj.name = requested_name
         return {"name": obj.name, "type": obj.type}
 
     if tool == "object.set_transform":
         if set(args) - {"object_name", "location", "rotation", "scale"}:
             raise ValueError("Unsupported argument")
         name = _safe_name(args.get("object_name"), "object_name")
+        if not any(key in args for key in ("location", "rotation", "scale")):
+            raise ValueError("At least one transform field is required")
         obj = bpy.data.objects.get(name)
         if obj is None:
             raise ValueError("Object not found")
