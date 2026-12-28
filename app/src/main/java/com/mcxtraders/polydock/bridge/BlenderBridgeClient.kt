@@ -8,34 +8,36 @@ import java.net.Socket
 
 /**
  * Line-delimited JSON client for the PolyDock Blender add-on.
- * The add-on binds only to loopback; no remote host is accepted here.
+ * It only connects to loopback; no remote host is accepted.
  */
 class BlenderBridgeClient(
     private val host: String = "127.0.0.1",
     private val port: Int = 8765
 ) {
-    suspend fun inspectScene(): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun inspectScene(): Result<String> = call(BlenderToolCall("scene.inspect"))
+
+    suspend fun call(call: BlenderToolCall): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val call = BlenderToolCall("scene.inspect")
-            require(BlenderToolPolicy.validate(call) == null)
+            BlenderToolPolicy.validate(call)?.let { error(it) }
+            require(host == "127.0.0.1" || host == "::1") { "Only loopback connections are permitted." }
+            require(port == 8765) { "Unexpected bridge port." }
             Socket().use { socket ->
                 socket.connect(InetSocketAddress(host, port), 700)
-                socket.soTimeout = 1_500
+                socket.soTimeout = 8_500
                 val request = JSONObject()
                     .put("tool", call.name)
-                    .put("arguments", JSONObject())
-                socket.getOutputStream().bufferedWriter(Charsets.UTF_8).use { writer ->
-                    writer.write(request.toString())
-                    writer.newLine()
-                    writer.flush()
-                    val response = socket.getInputStream().bufferedReader(Charsets.UTF_8).readLine()
-                        ?: error("Blender bridge closed without a response.")
-                    val json = JSONObject(response)
-                    if (!json.optBoolean("ok")) {
-                        error(json.optString("error", "Blender bridge returned an error."))
-                    }
-                    json.optJSONObject("result")?.toString(2) ?: "Connected to Blender."
+                    .put("arguments", JSONObject(call.arguments))
+                val writer = socket.getOutputStream().bufferedWriter(Charsets.UTF_8)
+                writer.write(request.toString())
+                writer.newLine()
+                writer.flush()
+                val response = socket.getInputStream().bufferedReader(Charsets.UTF_8).readLine()
+                    ?: error("Blender bridge closed without a response.")
+                val json = JSONObject(response)
+                if (!json.optBoolean("ok")) {
+                    error(json.optString("error", "Blender bridge returned an error."))
                 }
+                json.optJSONObject("result")?.toString(2) ?: "Connected to Blender."
             }
         }
     }
