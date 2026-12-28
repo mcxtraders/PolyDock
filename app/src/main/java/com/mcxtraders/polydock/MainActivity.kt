@@ -178,9 +178,28 @@ private fun PolyDockHome() {
             EngineCard(
                 title = "RuStudio",
                 subtitle = "Roblox editor · Luau · physics · play testing",
-                status = "Upstream Android engine identified",
-                detail = "The current plan is native engine integration after packaging, lifecycle, and GPL-3.0 review."
+                status = "NativeActivity packaging in progress",
+                detail = "RuStudio is bundled as a separate native editor Activity. First launch and on-device stability still require device QA."
             )
+            Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent().setClassName(
+                                context,
+                                "io.github.rippelz.rustudio.RustudioActivity"
+                            )
+                        )
+                    }.onFailure {
+                        android.widget.Toast.makeText(
+                            context,
+                            "RuStudio could not start: ${it.message ?: "runtime unavailable"}",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Launch RuStudio Editor") }
             EngineCard(
                 title = "Claude Code Assistant",
                 subtitle = "Read-only code analysis · explanations · patch suggestions",
@@ -291,9 +310,9 @@ private fun PolyDockHome() {
                     StatusLine("Android shell", "Implemented")
                     StatusLine("Workspace folder grant", "Implemented")
                     StatusLine("Blender loopback bridge", "Code added · device test pending")
-                    StatusLine("RuStudio embedding", "Not implemented")
+                    StatusLine("RuStudio ARM64 payload", "Bundled by CI · launch QA pending")
                     StatusLine("Blender runtime bundling", "Not implemented")
-                    StatusLine("Single-APK release", "Not verified")
+                    StatusLine("Single-APK packaging", "CI verification pending")
                 }
             }
             Text(
