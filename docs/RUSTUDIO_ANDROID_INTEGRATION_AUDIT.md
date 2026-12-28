@@ -35,8 +35,8 @@ PolyDock branch: `feat/polydock-workspace-mcp`.
 - [x] Register the upstream NativeActivity with the exact JNI class/package name.
 - [x] Stage the complete upstream Java helper package and runtime assets in CI.
 - [x] Add an in-workspace launch entry point.
-- [ ] Integrated ARM64 debug APK build passes.
-- [ ] APK payload inspection passes.
+- [x] Integrated ARM64 debug APK build passes (workflow run #43).
+- [x] APK payload inspection passes (workflow run #43).
 - [ ] Install and launch on a physical ARM64 Android device.
 - [ ] Verify a usable rendered editor and project open/save.
 - [ ] Verify lifecycle, input, and return-to-workspace behavior.
