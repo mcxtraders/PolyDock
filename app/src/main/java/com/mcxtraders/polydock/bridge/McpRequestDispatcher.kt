@@ -9,7 +9,7 @@ import org.json.JSONObject
  * implementing a second, less-restricted set of Blender tools.
  */
 class McpRequestDispatcher(
-    private val blender: BlenderBridgeClient = BlenderBridgeClient()
+    private val blender: BlenderBridgeClient
 ) {
     suspend fun handle(message: String): String? {
         val request = runCatching { JSONObject(message) }.getOrElse {
