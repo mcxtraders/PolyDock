@@ -47,6 +47,9 @@ object BlenderToolPolicy {
                 val name = call.arguments["object_name"] as? String
                     ?: return "object_name is required."
                 if (name.isBlank() || name.length > 128) return "Invalid object_name."
+                if (listOf("location", "rotation", "scale").none { call.arguments.containsKey(it) }) {
+                    return "At least one transform field is required."
+                }
                 validateVector(call.arguments["location"], "location", -10_000.0, 10_000.0)
                     ?: validateVector(call.arguments["rotation"], "rotation", -6_283.2, 6_283.2)
                     ?: validateScale(call.arguments["scale"])
