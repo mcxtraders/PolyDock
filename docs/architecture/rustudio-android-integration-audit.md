@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-29  
 **Upstream:** https://github.com/rustudio-org/rustudio  
-**Audited source version:** workspace version `0.11.4` from upstream `main` at audit time. This is a source snapshot, not a pinned release tag; pin a commit before vendoring or building.
+**Audited source version:** workspace version `0.11.4`, pinned to upstream commit `7f68735b0b5162ea98251f7f46ccb14970c3c3f1` for the native-build prototype. This is a commit pin, not a release tag.
 
 ## Findings
 
@@ -55,7 +55,7 @@ A common project directory requires a deliberate storage bridge and conflict pol
 
 The upstream workspace declares `GPL-3.0-only`, and its README requires forks/redistributed builds to comply with GPL-3.0, preserve attribution, and mark modifications. If PolyDock distributes a combined app containing a modified or linked Rustudio component, source availability, notices, corresponding-source and other GPL obligations need a proper compliance review. This is an engineering audit, not legal advice. Preserve upstream LICENSE and notices and record the exact upstream commit used.
 
-## M4 status
+## M4 / M5 status
 
 | Area | Result |
 |---|---|
@@ -67,9 +67,15 @@ The upstream workspace declares `GPL-3.0-only`, and its README requires forks/re
 | Compose-view embedding | Not supported by the inspected architecture |
 | Shared SAF/filesystem workspace | Requires adapter / staging |
 | Runtime resource and Java dependency inventory | Further audit required |
-| Build inside PolyDock CI | Not yet attempted |
+| Build inside PolyDock CI | Dedicated pinned-source workflow added; first run pending |
 | On-device launch on target device | Not yet verified |
 | GPL redistribution review | Required before distribution |
+
+## M5 native-build prototype
+
+Added `.github/workflows/rustudio-native-audit.yml`. It checks out the exact upstream commit above, installs the Android NDK and Rust ARM64 target, and attempts to build `librustudio_android.so` using the upstream `release-android` profile. The resulting shared library is uploaded as a short-lived CI artifact for inspection. This deliberately stops before APK merging: a successful `.so` build alone does not prove the Android Java integration, resources, manifest components, or runtime asset packaging are complete.
+
+The first workflow result must be inspected before treating the native build as validated. The workflow is a build feasibility probe, not yet the production APK integration.
 
 ## Next implementation gate
 
