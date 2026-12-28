@@ -22,7 +22,7 @@ Implemented in the current development branch:
 - Android Storage Access Framework folder picker with persisted user-granted folder access.
 - 3D asset document picker.
 - Blender localhost bridge client.
-- Blender add-on with a loopback-only socket listener and main-thread request queue.
+- Blender add-on with a loopback-only socket listener, temporary 256-bit pairing token, and main-thread request queue.
 - MCP JSON-RPC dispatcher and typed tool catalog for five Blender scene operations.
 - Android-side and Blender-side allowlists; arbitrary Python execution is not exposed.
 - Unit tests for the Blender tool safety policy.
