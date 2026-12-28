@@ -14,6 +14,8 @@ import math
 import queue
 import socketserver
 import threading
+import hmac
+from bpy.props import StringProperty
 from mathutils import Euler, Vector
 
 HOST = "127.0.0.1"
@@ -22,6 +24,7 @@ _REQUESTS = queue.Queue()
 _SERVER = None
 _SERVER_THREAD = None
 _TIMER_REGISTERED = False
+_TOKEN = None
 
 
 def _safe_name(value, field):
@@ -138,8 +141,11 @@ class _Handler(socketserver.StreamRequestHandler):
             if not raw or len(raw) > 65536:
                 raise ValueError("Request is empty or too large")
             request = json.loads(raw.decode("utf-8"))
-            if not isinstance(request, dict) or set(request) - {"tool", "arguments"}:
+            if not isinstance(request, dict) or set(request) - {"tool", "arguments", "token"}:
                 raise ValueError("Invalid request envelope")
+            supplied_token = request.get("token", "")
+            if not isinstance(supplied_token, str) or not _TOKEN or not hmac.compare_digest(supplied_token, _TOKEN):
+                raise PermissionError("Invalid PolyDock pairing token")
             tool = request.get("tool")
             if tool not in {
                 "scene.inspect",
@@ -150,9 +156,10 @@ class _Handler(socketserver.StreamRequestHandler):
             }:
                 raise ValueError("Tool is not allowlisted")
             job = {"tool": tool, "arguments": request.get("arguments", {}),
-                   "event": threading.Event(), "response": None}
+                   "event": threading.Event(), "response": None, "cancelled": False}
             _REQUESTS.put(job)
             if not job["event"].wait(timeout=8):
+                job["cancelled"] = True
                 raise TimeoutError("Blender did not process the request in time")
             response = job["response"]
         except Exception as exc:
@@ -171,6 +178,8 @@ def _process_requests():
             job = _REQUESTS.get_nowait()
         except queue.Empty:
             break
+        if job.get("cancelled"):
+            continue
         try:
             result = _execute(job["tool"], job["arguments"])
             job["response"] = {"ok": True, "result": result}
@@ -182,9 +191,15 @@ def _process_requests():
 
 
 def _start_server():
-    global _SERVER, _SERVER_THREAD, _TIMER_REGISTERED
+    global _SERVER, _SERVER_THREAD, _TIMER_REGISTERED, _TOKEN
     if _SERVER is not None:
         return
+    addon = bpy.context.preferences.addons.get(__name__)
+    preferences = addon.preferences if addon else None
+    token = preferences.shared_token if preferences else ""
+    if not isinstance(token, str) or len(token) != 64:
+        raise RuntimeError("Set a 64-character PolyDock pairing token in add-on preferences first")
+    _TOKEN = token
     _SERVER = _LoopbackServer((HOST, PORT), _Handler)
     _SERVER_THREAD = threading.Thread(target=_SERVER.serve_forever, daemon=True)
     _SERVER_THREAD.start()
@@ -194,15 +209,29 @@ def _start_server():
 
 
 def _stop_server():
-    global _SERVER, _SERVER_THREAD, _TIMER_REGISTERED
+    global _SERVER, _SERVER_THREAD, _TIMER_REGISTERED, _TOKEN
     if _SERVER is not None:
         _SERVER.shutdown()
         _SERVER.server_close()
         _SERVER = None
     _SERVER_THREAD = None
+    _TOKEN = None
     if _TIMER_REGISTERED and bpy.app.timers.is_registered(_process_requests):
         bpy.app.timers.unregister(_process_requests)
     _TIMER_REGISTERED = False
+
+
+class POLYDOCK_Preferences(bpy.types.AddonPreferences):
+    bl_idname = __name__
+    shared_token: StringProperty(
+        name="PolyDock pairing token",
+        description="Temporary 256-bit token copied from the PolyDock app",
+        subtype="PASSWORD",
+        default="",
+    )
+
+    def draw(self, context):
+        self.layout.prop(self, "shared_token")
 
 
 class POLYDOCK_OT_start_bridge(bpy.types.Operator):
@@ -239,11 +268,15 @@ class POLYDOCK_PT_bridge(bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         layout.label(text="Loopback-only scene tools")
+        addon = context.preferences.addons.get(__name__)
+        if addon:
+            layout.prop(addon.preferences, "shared_token")
         layout.operator("polydock.start_bridge")
         layout.operator("polydock.stop_bridge")
 
 
 _CLASSES = (
+    POLYDOCK_Preferences,
     POLYDOCK_OT_start_bridge,
     POLYDOCK_OT_stop_bridge,
     POLYDOCK_PT_bridge,
