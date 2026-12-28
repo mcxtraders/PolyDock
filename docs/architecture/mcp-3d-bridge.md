@@ -49,7 +49,7 @@ The transport-neutral dispatcher supports:
 - `tools/list`
 - `tools/call`
 
-It publishes the five allowlisted tools and routes calls through the same validation policy. It is not yet exposed through a complete MCP stdio or Streamable HTTP transport, and it is not yet connected to Claude Code or another assistant runtime. Do not describe this as a finished end-to-end MCP server until that transport and client connection are implemented and tested.
+It publishes the five allowlisted tools and routes calls through the same validation policy. The app exposes a stateless Streamable HTTP POST endpoint at 127.0.0.1:8766/mcp while the workspace is active. It requires an Authorization: Bearer token and binds only to IPv4 loopback. GET/SSE streaming and stdio are not implemented. The endpoint is not yet connected to Claude Code or another assistant runtime. Do not describe this as a finished end-to-end assistant integration until a real MCP client has completed initialize, tools/list, and tools/call against it.
 
 ## Blender Android integration caveat
 
