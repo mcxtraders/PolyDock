@@ -105,7 +105,7 @@ jobs:
           output = Path("/tmp/rustudio-program-headers.txt").read_text()
           aligns = [
               int(value, 16)
-              for value in re.findall(r"^\\s*LOAD\\s+.*?\\s+(0x[0-9a-fA-F]+)\\s*$", output, re.MULTILINE)
+              for value in re.findall(r"^\s*LOAD\s+.*?\s+(0x[0-9a-fA-F]+)\s*$", output, re.MULTILINE)
           ]
           if not aligns:
               raise SystemExit("No ELF LOAD segments found")
