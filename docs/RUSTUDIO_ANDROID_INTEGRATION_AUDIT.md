@@ -1,4 +1,4 @@
-# RuStudio Android Integration Audit (M4.1)
+# RuStudio Android Integration Audit (M4.2)
 
 Audit target: upstream `rustudio-org/rustudio` commit `7f68735b0b5162ea98251f7f46ccb14970c3c3f1`.
 PolyDock branch: `feat/polydock-workspace-mcp`.
@@ -6,41 +6,40 @@ PolyDock branch: `feat/polydock-workspace-mcp`.
 ## Verified upstream Android contract
 
 - `crates/rustudio-android` builds a Rust `cdylib` named `rustudio_android`.
-- Its `android_main(AndroidApp)` is supplied by `android-activity`'s `native-activity` backend. This is an Android NativeActivity entry point, not a standalone JNI library intended to be started with `System.loadLibrary`.
-- Upstream `tools/android/AndroidManifest.xml` declares `io.github.rippelz.rustudio.RustudioActivity`, with metadata `android.app.lib_name=rustudio_android`.
-- Upstream `RustudioActivity.java` extends `android.app.NativeActivity`. The Rust library exports JNI callbacks using the exact Java package/class symbol prefix `Java_io_github_rippelz_rustudio_RustudioActivity_...`.
-- The upstream Activity depends on companion Java sources including `BrowserPanel`, `DeviceDiscovery`, `KeepAliveService`, and `RustudioDocumentsProvider`; these are not optional if their corresponding methods/components remain enabled.
-- The upstream manifest also declares document-provider/service components, permissions, features, configuration handling, and the Rustudio activity theme/launch metadata.
+- Its `android_main(AndroidApp)` uses the `android-activity` NativeActivity backend. This is not a generic JNI library to load independently.
+- The Android entry point is `io.github.rippelz.rustudio.RustudioActivity`, extending `android.app.NativeActivity`, with manifest metadata `android.app.lib_name=rustudio_android`.
+- JNI callback names encode the exact Java package/class identity. PolyDock keeps that identity unchanged.
+- The Activity depends on companion Java classes: `BrowserPanel`, `DeviceDiscovery`, `KeepAliveService`, and `RustudioDocumentsProvider`. The CI integration stages the complete upstream Java package.
+- Runtime resources include `api-dump.json` and optional bundled plugins. The upstream Android build also includes data-extraction rules and GPL-3.0 license text.
 
-## PolyDock integration constraints
+## M4.2 integration implemented
 
-1. Keep PolyDock's existing Compose `MainActivity` as the launcher/workspace shell.
-2. Add a distinct internal Rustudio NativeActivity entry point, launched from the workspace when the user opens a Roblox project. Do not replace the PolyDock launcher activity.
-3. Preserve the upstream Java package and class name for `RustudioActivity` unless every JNI-exported symbol is deliberately renamed and rebuilt together.
-4. Package `librustudio_android.so` at `app/src/main/jniLibs/arm64-v8a/` (or an equivalent Gradle-managed native library source set) and verify the APK contains the ARM64 ELF.
-5. Port the required upstream Java classes and manifest declarations as a coherent set. Do not copy only the Activity shell while leaving referenced helper classes or Android components out.
-6. Audit upstream resources/assets and the upstream Android build script before packaging. The native library alone does not establish that editor resources, fonts, shaders, icons, or other runtime files are present.
-7. Keep the Android package ID of PolyDock separate from the upstream Java package. The Java package is a JNI contract; the application ID does not need to match it.
-8. Validate both the 4 KB and 16 KB page-size compatibility requirements on the produced native library; the upstream build script and linker flags are the source of truth.
-9. Confirm lifecycle, file-open/document URI grants, keyboard/mouse input, orientation/configuration changes, low-memory callbacks, and returning to the Compose workspace.
-10. Complete a GPL-3.0-only compliance review for the upstream Rustudio code and all copied Java/resources before any public distribution. Preserve notices and provide corresponding source/license materials as required.
+- PolyDock's Compose `MainActivity` remains the app launcher and workspace shell.
+- A separate internal `RustudioActivity` is registered in the PolyDock manifest and launched from a dedicated **Launch RuStudio Editor** button.
+- Required upstream permissions, document-provider declaration, special-use keep-alive service declaration, NativeActivity metadata, and configuration handling are added.
+- Gradle source sets consume generated upstream Java, assets, resources, and ARM64 JNI libraries from `app/src/main/rustudioGenerated/`.
+- The integrated Android CI workflow checks out the pinned upstream commit, builds `librustudio_android.so` for `aarch64-linux-android`, stages the complete Android Java package and runtime resources, copies the GPL-3.0 license, runs tests, assembles the debug APK, and checks that the native library and key assets are present in the APK.
+- The standalone native audit workflow is manual-only to avoid duplicating the long native compilation on every push. The integrated Android workflow owns the end-to-end build.
 
-## Current PolyDock status
+## Important limits
 
-- The current PolyDock PR adds the workspace shell and Blender MCP bridge.
-- A previous ARM64 CI audit successfully compiled and uploaded `librustudio_android.so`. This proves native compilation only.
-- The current PolyDock manifest contains only the Compose `.MainActivity`; it does not yet declare a Rustudio NativeActivity.
-- The current PolyDock Gradle file filters native ABIs to `arm64-v8a`, which is consistent with the current ARM64-only build target.
-- No claim is made yet that RuStudio launches, renders, opens projects, or works on a physical device.
+- CI packaging proves the APK contains the expected native library, Java classes, and runtime resources. It does **not** prove the Activity successfully launches, renders a usable editor, or behaves correctly on a physical device.
+- Physical-device validation is still required for first launch, graphics/rendering, input, keyboard/IME, file open/save and URI grants, pause/resume, low-memory behavior, and return to the Compose workspace.
+- 16 KB page-size compatibility must be explicitly checked on the final native binary and tested on a compatible Android environment before release.
+- GPL-3.0-only compliance must be completed before public distribution. The CI APK includes the upstream license text, but a complete corresponding-source and distribution-notice process is still required.
+- Blender runtime bundling, Blender ↔ RuStudio asset conversion, Claude Code service integration, and final single-APK product QA remain separate milestones.
 
-## M4.1 exit criteria
+## M4.2 exit criteria
 
-- [ ] Required upstream Java and Android components are integrated without changing JNI identity.
-- [ ] ARM64 native library is packaged and inspected in the built APK.
-- [ ] APK installs and the Rustudio NativeActivity starts from PolyDock.
-- [ ] Editor reaches a usable rendered scene on a physical ARM64 Android device.
-- [ ] Project open/save and app pause/resume work.
-- [ ] No unresolved native linker symbols or missing runtime assets.
-- [ ] License and notices audit is complete.
+- [x] Preserve the Compose workspace launcher.
+- [x] Register the upstream NativeActivity with the exact JNI class/package name.
+- [x] Stage the complete upstream Java helper package and runtime assets in CI.
+- [x] Add an in-workspace launch entry point.
+- [ ] Integrated ARM64 debug APK build passes.
+- [ ] APK payload inspection passes.
+- [ ] Install and launch on a physical ARM64 Android device.
+- [ ] Verify a usable rendered editor and project open/save.
+- [ ] Verify lifecycle, input, and return-to-workspace behavior.
+- [ ] Complete 16 KB page-size and GPL-3.0 distribution audits.
 
-Until these checks pass, M4.1 remains **in progress** and RuStudio integration must be described as a build target, not a working feature.
+Until the pending checks pass, describe RuStudio as **integrated into the build pipeline; device runtime validation pending**, not as fully working.
