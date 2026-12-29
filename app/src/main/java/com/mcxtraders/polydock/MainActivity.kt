@@ -48,6 +48,7 @@ import java.security.SecureRandom
 import com.mcxtraders.polydock.bridge.BlenderBridgeClient
 import com.mcxtraders.polydock.bridge.McpHttpServer
 import com.mcxtraders.polydock.bridge.McpRequestDispatcher
+import com.mcxtraders.polydock.assets.AssetImportManager
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -96,6 +97,7 @@ private fun PolyDockHome() {
         mutableStateOf(preferences.getString("project_tree_uri", null))
     }
     var assetLabel by remember { mutableStateOf("No asset selected") }
+    var assetStatus by remember { mutableStateOf("Choose a project folder before importing an asset.") }
     var diagnosticsText by remember { mutableStateOf(RuStudioDiagnostics.read(context)) }
     val pairingToken = remember { newBridgeToken() }
     val mcpServer = remember(pairingToken) {
@@ -143,7 +145,26 @@ private fun PolyDockHome() {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            assetLabel = uri.lastPathSegment?.substringAfterLast('/') ?: "Asset selected"
+            val selectedProject = projectUri
+            if (selectedProject == null) {
+                assetStatus = "Import blocked: choose a project folder first."
+                android.widget.Toast.makeText(context, assetStatus, android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                assetLabel = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected asset"
+                assetStatus = "Staging asset and verifying SHA-256…"
+                scope.launch {
+                    runCatching { AssetImportManager.importAsset(context, uri, Uri.parse(selectedProject)) }
+                        .onSuccess { imported ->
+                            assetLabel = imported.fileName
+                            assetStatus = "Verified · " + imported.sizeBytes + " bytes · SHA-256 " + imported.sha256.take(16) + "…"
+                            RuStudioDiagnostics.record(context, "ASSET_IMPORT", "Verified " + imported.fileName + "; " + imported.sizeBytes + " bytes; sha256=" + imported.sha256)
+                        }
+                        .onFailure { failure ->
+                            assetStatus = "Import failed: " + (failure.message ?: "integrity check failed")
+                            RuStudioDiagnostics.record(context, "ASSET_IMPORT_FAILED", assetStatus)
+                        }
+                }
+            }
         }
     }
 
@@ -274,12 +295,13 @@ private fun PolyDockHome() {
                     }
                     Text("Asset handoff", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(assetLabel, color = MaterialTheme.colorScheme.secondary)
+                    Text(assetStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(
                         onClick = { assetPicker.launch(arrayOf("*/*")) },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Select 3D asset to import") }
                     Text(
-                        "File selection is available now; automated export/import conversion is not yet implemented.",
+                        "Assets are staged, size-checked, SHA-256 verified, and copied into the selected project folder without overwriting existing names. Format conversion is not included.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
