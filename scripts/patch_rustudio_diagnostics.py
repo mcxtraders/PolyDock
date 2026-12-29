@@ -97,18 +97,33 @@ if source.count(old) != 1:
     raise SystemExit("onCreate method did not match pinned upstream source exactly.")
 source = source.replace(old, new)
 
-markers = [
-    ("        installImeBridgeView();", '        polydockCheckpoint("installImeBridgeView begin", null);\\n        installImeBridgeView();\\n        polydockCheckpoint("installImeBridgeView complete", null);'),
-    ("        installCaptureView();", '        polydockCheckpoint("installCaptureView begin", null);\\n        installCaptureView();\\n        polydockCheckpoint("installCaptureView complete", null);'),
-    ("        installWindowMetricsObserver();", '        polydockCheckpoint("installWindowMetricsObserver begin", null);\\n        installWindowMetricsObserver();\\n        polydockCheckpoint("installWindowMetricsObserver complete", null);'),
-    ("        installThermalObserver();", '        polydockCheckpoint("installThermalObserver begin", null);\\n        installThermalObserver();\\n        polydockCheckpoint("installThermalObserver complete", null);'),
-    ("        refreshMemoryInfoIfStale();", '        polydockCheckpoint("refreshMemoryInfoIfStale begin", null);\\n        refreshMemoryInfoIfStale();\\n        polydockCheckpoint("refreshMemoryInfoIfStale complete", null);'),
-    ("        captureRecentAnrTracesAsync();", '        polydockCheckpoint("captureRecentAnrTracesAsync begin", null);\\n        captureRecentAnrTracesAsync();\\n        polydockCheckpoint("onCreate completed", null);'),
-]
-for before, after in markers:
-    if source.count(before) != 1:
-        raise SystemExit(f"Expected one occurrence of {before!r}; refusing to patch.")
-    source = source.replace(before, after)
+def wrapped_checkpoint(method):
+    return "\\n".join([
+        f'        polydockCheckpoint("{method} begin", null);',
+        f'        {method}();',
+        f'        polydockCheckpoint("{method} complete", null);',
+    ])
+
+for method in (
+    "installImeBridgeView",
+    "installCaptureView",
+    "installWindowMetricsObserver",
+    "installThermalObserver",
+    "refreshMemoryInfoIfStale",
+):
+    old_call = f"        {method}();"
+    if source.count(old_call) != 1:
+        raise SystemExit(f"Expected exactly one {old_call!r}; refusing to patch.")
+    source = source.replace(old_call, wrapped_checkpoint(method))
+
+old_call = "        captureRecentAnrTracesAsync();"
+if source.count(old_call) != 1:
+    raise SystemExit("Expected exactly one captureRecentAnrTracesAsync call.")
+source = source.replace(old_call, "\\n".join([
+    '        polydockCheckpoint("captureRecentAnrTracesAsync begin", null);',
+    old_call,
+    '        polydockCheckpoint("onCreate completed", null);',
+]))
 
 path.write_text(source, encoding="utf-8")
 print(f"Patched {path}")
