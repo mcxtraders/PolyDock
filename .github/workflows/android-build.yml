@@ -100,15 +100,18 @@ jobs:
           LLVM_READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$LLVM_READELF" -lW app/src/main/rustudioGenerated/jniLibs/arm64-v8a/librustudio_android.so > /tmp/rustudio-program-headers.txt
           python - <<'PY'
-          import re
           from pathlib import Path
           output = Path("/tmp/rustudio-program-headers.txt").read_text()
-          aligns = [
-              int(value, 16)
-              for value in re.findall(r"^\s*LOAD\s+.*?\s+(0x[0-9a-fA-F]+)\s*$", output, re.MULTILINE)
-          ]
+          aligns = []
+          for line in output.splitlines():
+              fields = line.split()
+              if fields and fields[0] == "LOAD":
+                  try:
+                      aligns.append(int(fields[-1], 16))
+                  except (ValueError, IndexError):
+                      raise SystemExit(f"Could not parse ELF LOAD alignment: {line}")
           if not aligns:
-              raise SystemExit("No ELF LOAD segments found")
+              raise SystemExit("No ELF LOAD segments found in llvm-readelf output:\\n" + output)
           print("ELF PT_LOAD alignment:", [hex(value) for value in aligns])
           if min(aligns) < 0x4000:
               raise SystemExit("RuStudio native library is not 16 KB page-size aligned")
