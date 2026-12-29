@@ -98,6 +98,7 @@ private fun PolyDockHome() {
     }
     var assetLabel by remember { mutableStateOf("No asset selected") }
     var assetStatus by remember { mutableStateOf("Choose a project folder before importing an asset.") }
+    var lastImportedUri by remember { mutableStateOf<Uri?>(null) }
     var diagnosticsText by remember { mutableStateOf(RuStudioDiagnostics.read(context)) }
     val pairingToken = remember { newBridgeToken() }
     val mcpServer = remember(pairingToken) {
@@ -155,6 +156,7 @@ private fun PolyDockHome() {
                 scope.launch {
                     runCatching { AssetImportManager.importAsset(context, uri, Uri.parse(selectedProject)) }
                         .onSuccess { imported ->
+                            lastImportedUri = imported.destinationUri
                             assetLabel = imported.fileName
                             assetStatus = "Verified · " + imported.sizeBytes + " bytes · SHA-256 " + imported.sha256.take(16) + "…"
                             RuStudioDiagnostics.record(context, "ASSET_IMPORT", "Verified " + imported.fileName + "; " + imported.sizeBytes + " bytes; sha256=" + imported.sha256)
@@ -300,6 +302,29 @@ private fun PolyDockHome() {
                         onClick = { assetPicker.launch(arrayOf("*/*")) },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Select 3D asset to import") }
+                    if (lastImportedUri != null) {
+                        Button(
+                            onClick = {
+                                val uri = lastImportedUri
+                                if (uri != null) {
+                                    val mime = context.contentResolver.getType(uri) ?: "*/*"
+                                    val launch = Intent(Intent.ACTION_VIEW).apply {
+                                        setClassName(context, "io.github.rippelz.rustudio.RustudioActivity")
+                                        setDataAndType(uri, mime)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    runCatching {
+                                        RuStudioDiagnostics.record(context, "ASSET_OPEN_REQUEST", "Opening verified asset in PolyStudio: $assetLabel; mime=$mime")
+                                        context.startActivity(launch)
+                                    }.onFailure { failure ->
+                                        assetStatus = "Could not open in PolyStudio: " + (failure.message ?: failure.javaClass.simpleName)
+                                        RuStudioDiagnostics.record(context, "ASSET_OPEN_FAILED", assetStatus)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Open imported asset in PolyStudio") }
+                    }
                     Text(
                         "Assets are staged, size-checked, SHA-256 verified, and copied into the selected project folder without overwriting existing names. Format conversion is not included.",
                         style = MaterialTheme.typography.bodySmall,
