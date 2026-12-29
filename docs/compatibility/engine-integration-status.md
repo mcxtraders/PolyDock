@@ -17,7 +17,7 @@ Official upstream: https://github.com/rustudio-org/rustudio
 - Android build is a NativeActivity loading a Rust cdylib, not a documented Android UI library.
 - A same-APK integration requires a source-level packaging/lifecycle investigation; simply launching its APK or copying its binary does not embed it.
 - Upstream is GPL-3.0. Review source and dependency notices and determine the distribution model before bundling or modifying it.
-- PolyDock's first asset exchange path is file-based import/export, not live engine embedding.
+- PolyDock's asset handoff is file-based, not live engine embedding. The pinned RuStudio Activity accepts ACTION_VIEW content URIs, copies the selected stream into its private Imports area, and signals the native editor to open that staged path. PolyDock now offers this handoff after a verified SAF import.
 
 ## Blender
 
@@ -29,7 +29,7 @@ Official upstream: https://github.com/rustudio-org/rustudio
 
 ## Asset import integrity
 
-The PolyDock shell now stages selected assets in its private cache, verifies the observed byte count against provider metadata when available, computes SHA-256, and copies the staged bytes into the user-selected project folder. It then reopens the destination and verifies both size and SHA-256. Existing names are preserved by generating a numbered collision-safe filename; the importer creates a new document rather than opening an existing document for overwrite. Imports are capped at 2 GiB and temporary staging files are deleted after success or failure. This is file handoff only: it does not convert formats or invoke a RuStudio import API.
+The PolyDock shell stages selected assets in its private cache, verifies the observed byte count against provider metadata when available, computes SHA-256, and copies the staged bytes into the user-selected project folder. It then reopens the destination and verifies both size and SHA-256. Existing names are preserved by generating a numbered collision-safe filename; the importer creates a new document rather than opening an existing document for overwrite. Imports are capped at 2 GiB and temporary staging files are deleted after success or failure. After verification, the user can explicitly open the resulting content URI in the pinned RuStudio Activity. RuStudio's ACTION_VIEW handler copies the stream into its private Imports area and signals the editor to open it. This is a real file-based handoff; it does not convert formats, guarantee that every file type is supported, or provide live scene embedding.
 
 ## Device validation required
 
