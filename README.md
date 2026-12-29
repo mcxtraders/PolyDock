@@ -26,17 +26,16 @@ Implemented in the current development branch:
 - Blender localhost bridge client.
 - Blender add-on with a loopback-only socket listener, temporary 256-bit pairing token, and main-thread request queue.
 - MCP JSON-RPC dispatcher and typed tool catalog for five Blender scene operations.
-- Android-side and Blender-side allowlists; arbitrary Python execution is not exposed.
-- Unit tests for the Blender tool safety policy.
+- JSON-RPC envelope/parameter validation and dispatcher tests; Android-side and Blender-side allowlists reject arbitrary Python execution.
+- CI assembles both ARM64 debug and unsigned release APK variants and verifies the bundled RuStudio native payload in each.
 
 Not yet implemented or verified:
 - Blender Android engine bundled into PolyDock.
 - RuStudio source-level embedding into the same APK.
-- Full MCP transport endpoint and connected assistant runtime.
+- A real Claude Code/Assistant runtime connected to the MCP endpoint; the current endpoint and tool dispatcher are protocol foundations, not a completed assistant.
+- A compatible Blender Android runtime; the Blender add-on/client loopback path cannot edit the bundled RuStudio scene.
 - Automatic asset format conversion/export and live RuStudio scene API integration.
-- End-to-end validation of imported file formats and editor behavior on a physical Android device.
-- Claude Code service integration.
-- Single-APK release and on-device stability.
+- Signed release distribution and full on-device stability/performance validation.
 
 ## Blender MCP tools
 
@@ -49,7 +48,7 @@ The initial tool set is intentionally limited:
 
 No arbitrary Python, shell, unrestricted filesystem, or network-facing scene execution tool is exposed.
 
-The Android dispatcher is transport-neutral. A compliant stdio or Streamable HTTP MCP adapter and the internal assistant connection are still required before this can be called a complete end-to-end MCP integration.
+The Android dispatcher and loopback Streamable HTTP POST adapter are implemented and covered by protocol-level tests. The endpoint is not yet connected to Claude Code or another assistant runtime, and the current Android app does not bundle Blender. This is not yet a working end-to-end assistant-to-3D-editor pipeline.
 
 ## Blender → Roblox workflow
 
@@ -88,7 +87,8 @@ The CI workflow installs Gradle and Android SDK packages. A Gradle wrapper has n
 - **M3:** Blender bridge + MCP protocol core; validate against a compatible Android Blender build.
 - **M4:** RuStudio packaging/lifecycle and GPL-3.0 audit.
 - **M5:** Verified asset exchange and RuStudio file handoff implemented in code; format conversion, broad format compatibility, and physical-device QA remain pending.
-- **M5.3:** Open the verified SAF destination URI in RuStudio using its supported ACTION_VIEW import path; CI build validation required.
-- **M6:** Single-APK packaging, device QA, release readiness.
+- **M5.3:** Verified asset handoff into RuStudio via its supported ACTION_VIEW import path; CI and user-reported device launch passed.
+- **M5.4:** MCP JSON-RPC validation and protocol test coverage; end-to-end assistant and Blender runtime remain separate integration gates.
+- **M6:** CI builds and payload-checks both debug and unsigned release ARM64 APKs. Signing, full device QA, and final release readiness remain pending.
 
 See `docs/architecture/overview.md`, `docs/architecture/mcp-3d-bridge.md`, `docs/compatibility/engine-integration-status.md`, and `docs/licensing/README.md`.
