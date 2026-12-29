@@ -98,7 +98,7 @@ if source.count(old) != 1:
 source = source.replace(old, new)
 
 def wrapped_checkpoint(method):
-    return "\\n".join([
+    return "\n".join([
         f'        polydockCheckpoint("{method} begin", null);',
         f'        {method}();',
         f'        polydockCheckpoint("{method} complete", null);',
@@ -119,7 +119,7 @@ for method in (
 old_call = "        captureRecentAnrTracesAsync();"
 if source.count(old_call) != 1:
     raise SystemExit("Expected exactly one captureRecentAnrTracesAsync call.")
-source = source.replace(old_call, "\\n".join([
+source = source.replace(old_call, "\n".join([
     '        polydockCheckpoint("captureRecentAnrTracesAsync begin", null);',
     old_call,
     '        polydockCheckpoint("onCreate completed", null);',
