@@ -54,9 +54,6 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      - name: Instrument pinned RuStudio Activity startup
-        run: python scripts/patch_rustudio_diagnostics.py upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/RustudioActivity.java
-
       - name: Build and stage RuStudio Android runtime
         working-directory: upstream/rustudio
         run: |
