@@ -115,14 +115,14 @@ object AssetImportManager {
             .replace(Regex("[\\u0000-\\u001F]"), "_")
             .trim()
             .ifBlank { "asset" }
-        if (cleaned !in used) return cleaned
+        if (used.none { it.equals(cleaned, ignoreCase = true) }) return cleaned
         val dot = cleaned.lastIndexOf('.')
         val stem = if (dot > 0) cleaned.substring(0, dot) else cleaned
         val extension = if (dot > 0) cleaned.substring(dot) else ""
         var suffix = 1
         while (true) {
             val candidate = String.format(Locale.ROOT, "%s (%d)%s", stem, suffix, extension)
-            if (candidate !in used) return candidate
+            if (used.none { it.equals(candidate, ignoreCase = true) }) return candidate
             suffix++
         }
     }
