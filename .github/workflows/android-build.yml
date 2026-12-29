@@ -96,19 +96,20 @@ jobs:
           gradle-version: '8.13'
 
       - name: Run unit tests and assemble integrated debug APK
-        run: gradle --no-daemon clean testDebugUnitTest assembleDebug
+        run: gradle --no-daemon clean testDebugUnitTest assembleDebug assembleRelease
 
-      - name: Verify RuStudio payload inside APK
+      - name: Verify RuStudio payload in debug and release APKs
         run: |
-          APK="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
-          test -n "$APK"
-          unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
-          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
-          unzip -l "$APK" | grep -q 'classes'
-          unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
-          unzip -l "$APK" | grep -q 'assets/licenses/RUSTUDIO-GPL-3.0.txt'
-          echo "Integrated RuStudio payload is present in $APK"
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK"
+          for APK in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk; do
+            test -s "$APK"
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
+            unzip -l "$APK" | grep -q 'classes'
+            unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
+            unzip -l "$APK" | grep -q 'assets/licenses/RUSTUDIO-GPL-3.0.txt'
+            "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK"
+            echo "Verified integrated RuStudio payload: $APK"
+          done
           LLVM_READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$LLVM_READELF" -lW app/src/main/rustudioGenerated/jniLibs/arm64-v8a/librustudio_android.so > /tmp/rustudio-program-headers.txt
           python - <<'PY'
@@ -129,10 +130,12 @@ jobs:
               raise SystemExit("RuStudio native library is not 16 KB page-size aligned")
           PY
 
-      - name: Upload integrated debug APK
+      - name: Upload integrated ARM64 APKs
         uses: actions/upload-artifact@v4
         with:
-          name: polydock-rustudio-arm64-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: polydock-rustudio-arm64-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 7
