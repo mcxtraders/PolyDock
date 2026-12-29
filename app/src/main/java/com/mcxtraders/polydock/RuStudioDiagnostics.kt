@@ -106,8 +106,12 @@ internal object RuStudioDiagnostics {
     fun read(context: Context): String = synchronized(lock) {
         runCatching {
             val file = File(context.filesDir, FILE_NAME)
-            if (!file.exists()) "No RuStudio launch attempts recorded yet."
-            else file.readLines().takeLast(35).joinToString("\n").ifBlank { "Diagnostic log is empty." }
+            val startupFile = File(context.filesDir, "rustudio-native-startup.log")
+            val mainLines = if (file.exists()) file.readLines().takeLast(35) else emptyList()
+            val startupLines = if (startupFile.exists()) {
+                listOf("[RuStudio NativeActivity startup checkpoints]") + startupFile.readLines().takeLast(80)
+            } else emptyList()
+            (mainLines + startupLines).joinToString("\n").ifBlank { "No RuStudio launch attempts recorded yet." }
         }.getOrElse { "Unable to read diagnostic log: ${it.message}" }
     }
 }
