@@ -134,3 +134,4 @@ source = source.replace(old_call, "\n".join([
 
 path.write_text(source, encoding="utf-8")
 print(f"Patched {path}")
+print("RuStudio startup checkpoints are enabled; ambiguous upstream call sites were left untouched.")
