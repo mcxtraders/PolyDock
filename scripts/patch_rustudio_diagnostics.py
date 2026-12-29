@@ -112,8 +112,15 @@ for method in (
     "refreshMemoryInfoIfStale",
 ):
     old_call = f"        {method}();"
-    if source.count(old_call) != 1:
-        raise SystemExit(f"Expected exactly one {old_call!r}; refusing to patch.")
+    count = source.count(old_call)
+    if count == 0:
+        print(f"Skipping {method}: no direct call found in pinned source.")
+        continue
+    if count != 1:
+        # Some upstream methods call themselves from internal callbacks. Do not
+        # patch ambiguous occurrences; keep the rest of startup instrumentation.
+        print(f"Skipping {method}: found {count} call sites; refusing ambiguous patch.")
+        continue
     source = source.replace(old_call, wrapped_checkpoint(method))
 
 old_call = "        captureRecentAnrTracesAsync();"
