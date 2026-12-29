@@ -177,7 +177,7 @@ private fun PolyDockHome() {
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("YOUR CREATIVE PIPELINE", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB6F36B))
-                    Text("Model in Blender. Build in RuStudio.", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Model in Blender. Build in PolyStudio.", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
                         "One workspace for 3D assets, Roblox projects, and AI-assisted development.",
                         color = Color(0xFFC4CEC7),
@@ -194,10 +194,10 @@ private fun PolyDockHome() {
                 detail = "PolyDock's allowlisted scene bridge is prepared. A compatible Android Blender build is still required."
             )
             EngineCard(
-                title = "RuStudio",
+                title = "PolyStudio",
                 subtitle = "Roblox editor · Luau · physics · play testing",
                 status = "Packaged · device QA pending",
-                detail = "RuStudio is bundled as a separate native editor Activity. First launch and on-device stability still require device QA."
+                detail = "PolyStudio is bundled as a separate native editor Activity. First launch and on-device stability still require device QA."
             )
             Button(
                 onClick = {
@@ -221,7 +221,7 @@ private fun PolyDockHome() {
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Launch RuStudio Editor") }
+            ) { Text("Launch PolyStudio Editor") }
             EngineCard(
                 title = "Claude Code Assistant",
                 subtitle = "Read-only code analysis · explanations · patch suggestions",
@@ -229,7 +229,7 @@ private fun PolyDockHome() {
                 detail = "No silent file edits or terminal execution. Service availability and supported integration must be verified."
             )
 
-            SectionHeading("RUSTUDIO DIAGNOSTICS")
+            SectionHeading("POLYSTUDIO DIAGNOSTICS")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -361,7 +361,7 @@ private fun PolyDockHome() {
                     StatusLine("Android shell", "Implemented")
                     StatusLine("Workspace folder grant", "Implemented")
                     StatusLine("Blender loopback bridge", "Code added · device test pending")
-                    StatusLine("RuStudio ARM64 payload", "Bundled by CI · launch QA pending")
+                    StatusLine("PolyStudio ARM64 runtime", "Bundled by CI · launch QA pending")
                     StatusLine("Blender runtime bundling", "Not implemented")
                     StatusLine("Single-APK packaging", "CI verification pending")
                 }
