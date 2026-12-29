@@ -8,7 +8,7 @@ Expose a small, reviewable set of Blender scene tools to PolyDock's assistant la
 
 - `BlenderToolPolicy` defines the Android-side allowlist and validates arguments.
 - `McpToolCatalog` publishes MCP tool schemas.
-- `McpRequestDispatcher` handles JSON-RPC `initialize`, `ping`, `tools/list`, and `tools/call`.
+- `McpRequestDispatcher` handles JSON-RPC `initialize`, `ping`, `tools/list`, and `tools/call`, validates the JSON-RPC 2.0 envelope and tool-call parameters, and returns standard invalid-request/invalid-params errors.
 - `BlenderBridgeClient` connects only to `127.0.0.1:8765` using line-delimited JSON.
 - `integrations/blender_addon/polydock_bridge.py` is a Blender add-on that binds only to loopback, queues requests, and runs Blender API operations from Blender's main-thread timer.
 - Initial tools: `scene.inspect`, `object.create_primitive`, `object.set_transform`, `object.duplicate`, and `object.delete`.
@@ -49,11 +49,11 @@ The transport-neutral dispatcher supports:
 - `tools/list`
 - `tools/call`
 
-It publishes the five allowlisted tools and routes calls through the same validation policy. The app exposes a stateless Streamable HTTP POST endpoint at 127.0.0.1:8766/mcp while the workspace is active. It requires an Authorization: Bearer token and binds only to IPv4 loopback. GET/SSE streaming and stdio are not implemented. The endpoint is not yet connected to Claude Code or another assistant runtime. Do not describe this as a finished end-to-end assistant integration until a real MCP client has completed initialize, tools/list, and tools/call against it.
+It publishes the five allowlisted tools and routes calls through the same validation policy. Protocol tests cover initialization, tool listing, invalid envelopes, malformed tool arguments, rejected tools, and notification handling. The app exposes a stateless Streamable HTTP POST endpoint at 127.0.0.1:8766/mcp while the workspace is active. It requires an Authorization: Bearer token and binds only to IPv4 loopback. GET/SSE streaming and stdio are not implemented. The endpoint is not yet connected to Claude Code or another assistant runtime; protocol unit tests do not establish end-to-end client compatibility.
 
 ## Blender Android integration caveat
 
-The add-on is ordinary Blender Python and must be tested against the exact Android Blender build. It is not evidence that a compatible Blender ARM64 Android engine is already bundled in PolyDock. The current app still needs a supported Blender runtime/embedding strategy and on-device validation.
+The add-on is ordinary Blender Python and must be tested against the exact Android Blender build. It is not evidence that a compatible Blender ARM64 Android engine is already bundled in PolyDock. The current app does not bundle Blender, so the add-on/client loopback path cannot currently edit a scene inside the packaged RuStudio Activity. A compatible Blender runtime or a redesigned authenticated transport is required before claiming an operational Android 3D MCP workflow.
 
 ## Roblox asset pipeline
 
