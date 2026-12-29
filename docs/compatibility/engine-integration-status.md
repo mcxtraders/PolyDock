@@ -27,6 +27,10 @@ Official upstream: https://github.com/rustudio-org/rustudio
 - PolyDock's initial bridge uses a separate allowlisted command protocol and must be validated against the exact Blender Android build.
 - No Blender engine is currently bundled in this repository.
 
+## Asset import integrity
+
+The PolyDock shell now stages selected assets in its private cache, verifies the observed byte count against provider metadata when available, computes SHA-256, and copies the staged bytes into the user-selected project folder. It then reopens the destination and verifies both size and SHA-256. Existing names are preserved by generating a numbered collision-safe filename; the importer creates a new document rather than opening an existing document for overwrite. Imports are capped at 2 GiB and temporary staging files are deleted after success or failure. This is file handoff only: it does not convert formats or invoke a RuStudio import API.
+
 ## Device validation required
 
 1. Build and install PolyDock debug APK on ARM64 Android.
