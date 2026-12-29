@@ -57,6 +57,9 @@ jobs:
       - name: Instrument pinned RuStudio Activity startup
         run: python scripts/patch_rustudio_diagnostics.py upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/RustudioActivity.java
 
+      - name: Apply PolyStudio branding to upstream editor UI
+        run: python scripts/brand_polystudio.py upstream/rustudio
+
       - name: Build and stage RuStudio Android runtime
         working-directory: upstream/rustudio
         run: |
