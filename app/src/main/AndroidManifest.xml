@@ -31,7 +31,7 @@
 
         <activity
             android:name="io.github.rippelz.rustudio.RustudioActivity"
-            android:label="RuStudio"
+            android:label="PolyStudio"
             android:process=":rustudio"
             android:exported="false"
             android:launchMode="singleTask"
