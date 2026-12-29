@@ -59,7 +59,7 @@ object AssetImportManager {
                     null, null, null
                 )?.use { cursor ->
                     val nameColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                    if (nameColumn >= 0) while (cursor.moveToNext()) usedNames += cursor.getString(nameColumn)
+                    if (nameColumn >= 0) while (cursor.moveToNext()) cursor.getString(nameColumn)?.let(usedNames::add)
                 }
 
                 val safeName = uniqueName(metadata.displayName, usedNames)
