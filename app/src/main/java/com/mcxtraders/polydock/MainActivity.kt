@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RuStudioDiagnostics.recordRecentProcessExits(this)
         RuStudioDiagnostics.record(this, "POLYDOCK_PROCESS", "MainActivity onCreate; SDK=${android.os.Build.VERSION.SDK_INT}; device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}; ABIs=${android.os.Build.SUPPORTED_ABIS.joinToString()}")
         application.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
             private fun track(activity: Activity, stage: String) {

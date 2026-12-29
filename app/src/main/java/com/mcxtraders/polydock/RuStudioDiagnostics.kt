@@ -1,6 +1,8 @@
 package com.mcxtraders.polydock
 
+import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,6 +23,83 @@ internal object RuStudioDiagnostics {
                     file.writeText(tail)
                 }
             }
+        }
+    }
+
+
+    /**
+     * Collects Android's retained process-exit records on the next app start.
+     * This is the key signal when a native Activity kills the whole app process.
+     */
+    fun recordRecentProcessExits(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            record(context, "EXIT_HISTORY_UNAVAILABLE", "Historical process exit reasons require Android 11 or newer.")
+            return
+        }
+
+        runCatching {
+            val manager = context.getSystemService(ActivityManager::class.java)
+            val preferences = context.getSharedPreferences("polydock_diagnostics", Context.MODE_PRIVATE)
+            val lastSeenTimestamp = preferences.getLong("last_exit_timestamp", 0L)
+            val exits = manager.getHistoricalProcessExitReasons(context.packageName, 0, 12)
+            var newestTimestamp = lastSeenTimestamp
+
+            exits.asReversed().forEach { exit ->
+                if (exit.timestamp > lastSeenTimestamp) {
+                    val reason = when (exit.reason) {
+                        android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH"
+                        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+                        android.app.ApplicationExitInfo.REASON_ANR -> "ANR"
+                        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+                        android.app.ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+                        android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+                        android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
+                        android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+                        android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+                        android.app.ApplicationExitInfo.REASON_FREEZER -> "FREEZER"
+                        else -> "OTHER(${exit.reason})"
+                    }
+                    record(
+                        context,
+                        "PROCESS_EXIT",
+                        "reason=$reason; process=${exit.processName}; pid=${exit.pid}; status=${exit.status}; " +
+                            "importance=${exit.importance}; pssKb=${exit.pss}; rssKb=${exit.rss}; " +
+                            "timestamp=${exit.timestamp}; description=${exit.description ?: "none"}"
+                    )
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        runCatching {
+                            exit.traceInputStream?.use { input ->
+                                val output = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(4096)
+                                var remaining = 32768
+                                while (remaining > 0) {
+                                    val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                                    if (count <= 0) break
+                                    output.write(buffer, 0, count)
+                                    remaining -= count
+                                }
+                                val trace = output.toString(Charsets.UTF_8.name()).trim()
+                                if (trace.isNotEmpty()) {
+                                    record(context, "PROCESS_EXIT_TRACE", trace)
+                                }
+                            }
+                        }.onFailure {
+                            record(context, "TRACE_READ_FAILED", it.message ?: it.javaClass.simpleName)
+                        }
+                    }
+                    newestTimestamp = maxOf(newestTimestamp, exit.timestamp)
+                }
+            }
+
+            if (newestTimestamp > lastSeenTimestamp) {
+                preferences.edit().putLong("last_exit_timestamp", newestTimestamp).apply()
+            }
+            if (exits.isEmpty()) {
+                record(context, "PROCESS_EXIT_HISTORY", "Android returned no retained process-exit records.")
+            }
+        }.onFailure {
+            record(context, "PROCESS_EXIT_HISTORY_FAILED", "${it.javaClass.name}: ${it.message ?: "unknown error"}")
         }
     }
 
