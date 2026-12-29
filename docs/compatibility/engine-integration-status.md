@@ -7,7 +7,7 @@ Last reviewed: 2026-12-29
 - Android Kotlin/Jetpack Compose starter shell exists.
 - ARM64 is the only configured ABI.
 - The current CI workflow assembles a debug APK.
-- No third-party engine is bundled in the shell at this point.
+- The CI-built ARM64 debug APK includes the pinned RuStudio Android NativeActivity, its Rust shared library, the Android C++ runtime, resource payload, and GPL-3.0 license text. This is a separate Activity packaged inside the same APK, not a Blender runtime.
 
 ## RuStudio
 
@@ -15,7 +15,7 @@ Official upstream: https://github.com/rustudio-org/rustudio
 
 - Native Rust Roblox Studio alternative with Android support.
 - Android build is a NativeActivity loading a Rust cdylib, not a documented Android UI library.
-- A same-APK integration requires a source-level packaging/lifecycle investigation; simply launching its APK or copying its binary does not embed it.
+- The pinned Android NativeActivity and native runtime are source-built and packaged into the PolyDock APK by CI. This is a same-APK separate-Activity integration, not a merged UI/library embedding.
 - Upstream is GPL-3.0. Review source and dependency notices and determine the distribution model before bundling or modifying it.
 - PolyDock's asset handoff is file-based, not live engine embedding. The pinned RuStudio Activity accepts ACTION_VIEW content URIs, copies the selected stream into its private Imports area, and signals the native editor to open that staged path. PolyDock now offers this handoff after a verified SAF import.
 
