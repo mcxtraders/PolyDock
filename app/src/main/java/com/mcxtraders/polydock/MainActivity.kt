@@ -1,5 +1,6 @@
 package com.mcxtraders.polydock
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -52,6 +53,21 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RuStudioDiagnostics.record(this, "POLYDOCK_PROCESS", "MainActivity onCreate; SDK=${android.os.Build.VERSION.SDK_INT}; device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}; ABIs=${android.os.Build.SUPPORTED_ABIS.joinToString()}")
+        application.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            private fun track(activity: Activity, stage: String) {
+                if (activity.javaClass.name == "io.github.rippelz.rustudio.RustudioActivity") {
+                    RuStudioDiagnostics.record(this@MainActivity, "RUSTUDIO_LIFECYCLE", stage)
+                }
+            }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) = track(activity, "onCreate")
+            override fun onActivityStarted(activity: Activity) = track(activity, "onStart")
+            override fun onActivityResumed(activity: Activity) = track(activity, "onResume")
+            override fun onActivityPaused(activity: Activity) = track(activity, "onPause")
+            override fun onActivityStopped(activity: Activity) = track(activity, "onStop")
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = track(activity, "onSaveInstanceState")
+            override fun onActivityDestroyed(activity: Activity) = track(activity, "onDestroy")
+        })
         setContent { PolyDockTheme { PolyDockHome() } }
     }
 }
@@ -79,6 +95,7 @@ private fun PolyDockHome() {
         mutableStateOf(preferences.getString("project_tree_uri", null))
     }
     var assetLabel by remember { mutableStateOf("No asset selected") }
+    var diagnosticsText by remember { mutableStateOf(RuStudioDiagnostics.read(context)) }
     val pairingToken = remember { newBridgeToken() }
     val mcpServer = remember(pairingToken) {
         McpHttpServer(
@@ -183,6 +200,7 @@ private fun PolyDockHome() {
             )
             Button(
                 onClick = {
+                    RuStudioDiagnostics.record(context, "LAUNCH_REQUEST", "Launch RuStudio button pressed")
                     runCatching {
                         context.startActivity(
                             Intent().setClassName(
@@ -190,7 +208,10 @@ private fun PolyDockHome() {
                                 "io.github.rippelz.rustudio.RustudioActivity"
                             )
                         )
+                        RuStudioDiagnostics.record(context, "LAUNCH_RETURNED", "startActivity returned without throwing")
                     }.onFailure {
+                        RuStudioDiagnostics.record(context, "LAUNCH_EXCEPTION", "${it.javaClass.name}: ${it.message ?: "no message"}")
+                        diagnosticsText = RuStudioDiagnostics.read(context)
                         android.widget.Toast.makeText(
                             context,
                             "RuStudio could not start: ${it.message ?: "runtime unavailable"}",
@@ -206,6 +227,35 @@ private fun PolyDockHome() {
                 status = "Assistant mode",
                 detail = "No silent file edits or terminal execution. Service availability and supported integration must be verified."
             )
+
+            SectionHeading("RUSTUDIO DIAGNOSTICS")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("Launch trace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Saved launch and Activity lifecycle checkpoints. If RuStudio crashes, reopen PolyDock and share the last recorded events.",
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(diagnosticsText, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { diagnosticsText = RuStudioDiagnostics.read(context) }) {
+                            Text("Refresh log")
+                        }
+                        Button(onClick = {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "PolyDock RuStudio crash diagnostics")
+                                putExtra(Intent.EXTRA_TEXT, RuStudioDiagnostics.read(context))
+                            }
+                            context.startActivity(Intent.createChooser(send, "Share RuStudio diagnostics"))
+                        }) { Text("Share log") }
+                    }
+                }
+            }
 
             SectionHeading("PROJECT WORKSPACE")
             Card(
