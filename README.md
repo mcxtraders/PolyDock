@@ -21,6 +21,7 @@ Implemented in the current development branch:
 - Compose workspace dashboard.
 - Android Storage Access Framework folder picker with persisted user-granted folder access.
 - Staged asset import into the selected project folder with size checks, SHA-256 verification, collision-safe naming, and destination re-hashing.
+- Explicit ACTION_VIEW handoff of the verified content URI to the pinned RuStudio Activity; RuStudio stages the incoming stream in its private Imports area and signals the editor to open it.
 - 3D asset document picker.
 - Blender localhost bridge client.
 - Blender add-on with a loopback-only socket listener, temporary 256-bit pairing token, and main-thread request queue.
@@ -32,7 +33,8 @@ Not yet implemented or verified:
 - Blender Android engine bundled into PolyDock.
 - RuStudio source-level embedding into the same APK.
 - Full MCP transport endpoint and connected assistant runtime.
-- Automatic asset conversion/export and direct RuStudio API integration.
+- Automatic asset format conversion/export and live RuStudio scene API integration.
+- End-to-end validation of imported file formats and editor behavior on a physical Android device.
 - Claude Code service integration.
 - Single-APK release and on-device stability.
 
@@ -85,7 +87,8 @@ The CI workflow installs Gradle and Android SDK packages. A Gradle wrapper has n
 - **M2:** Workspace and user-authorized file access.
 - **M3:** Blender bridge + MCP protocol core; validate against a compatible Android Blender build.
 - **M4:** RuStudio packaging/lifecycle and GPL-3.0 audit.
-- **M5:** Asset exchange and assistant adapter; staged verified import is implemented, while format conversion and RuStudio-side automated import remain pending.
+- **M5:** Verified asset exchange and RuStudio file handoff implemented in code; format conversion, broad format compatibility, and physical-device QA remain pending.
+- **M5.3:** Open the verified SAF destination URI in RuStudio using its supported ACTION_VIEW import path; CI build validation required.
 - **M6:** Single-APK packaging, device QA, release readiness.
 
 See `docs/architecture/overview.md`, `docs/architecture/mcp-3d-bridge.md`, `docs/compatibility/engine-integration-status.md`, and `docs/licensing/README.md`.
