@@ -6,7 +6,7 @@ Last reviewed: 2026-12-29
 
 - Android Kotlin/Jetpack Compose starter shell exists.
 - ARM64 is the only configured ABI.
-- The current CI workflow assembles a debug APK.
+- The CI workflow assembles ARM64 debug and unsigned release APKs and checks that each contains the pinned RuStudio native payload. Release signing is not configured.
 - The CI-built ARM64 debug APK includes the pinned RuStudio Android NativeActivity, its Rust shared library, the Android C++ runtime, resource payload, and GPL-3.0 license text. This is a separate Activity packaged inside the same APK, not a Blender runtime.
 
 ## RuStudio
@@ -24,8 +24,8 @@ Official upstream: https://github.com/rustudio-org/rustudio
 - Blender provides a Python API for modeling, animation, and import/export.
 - The Blender Lab MCP project uses a Blender add-on plus a separate MCP server process over a TCP socket.
 - The upstream MCP server warns that its unrestricted generated-Python execution has no guard protecting user data.
-- PolyDock's initial bridge uses a separate allowlisted command protocol and must be validated against the exact Blender Android build.
-- No Blender engine is currently bundled in this repository.
+- PolyDock's initial bridge uses a separate allowlisted command protocol, with JSON-RPC envelope and parameter validation covered by unit tests.
+- No Blender engine is currently bundled in this repository; therefore the current Android app cannot provide a working in-app Blender scene-editing endpoint. The add-on's loopback path still needs a compatible Blender runtime or a redesigned, explicitly authenticated transport.
 
 ## Asset import integrity
 
@@ -42,4 +42,4 @@ The PolyDock shell stages selected assets in its private cache, verifies the obs
 7. Verify materials, UVs, scale, axes, rigs, animations, and project save/reopen.
 8. Record memory, GPU use, thermal behavior, background/foreground recovery, and crash logs.
 
-Until these tests pass, MCP editing, engine embedding, and single-APK distribution remain integration targets rather than released capabilities.
+CI build/payload checks are not substitutes for physical-device validation. Until the listed tests pass and an actual assistant client completes MCP initialize/list/call against a supported Blender runtime, MCP editing and end-to-end assistant integration remain unverified. The current APK packages PolyDock plus RuStudio, but not Blender; the release APK is unsigned.
