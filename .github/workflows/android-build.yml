@@ -66,6 +66,16 @@ jobs:
           grep -q 'onDestroy entered' "$SOURCE"
           grep -q 'intentional process termination; killProcess follows' "$SOURCE"
 
+      - name: Repair RuStudio foreground notification icon
+        run: python scripts/patch_rustudio_notification.py upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/KeepAliveService.java
+
+      - name: Verify foreground notification requirements
+        run: |
+          SERVICE=upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/KeepAliveService.java
+          grep -q 'b.setSmallIcon(icon != 0 ? icon : android.R.drawable.stat_notify_sync);' "$SERVICE"
+          grep -q 'new Notification.Builder(this, CHANNEL_ID)' "$SERVICE"
+          grep -q 'nm.createNotificationChannel(ch)' "$SERVICE"
+
       - name: Apply PolyStudio branding to upstream editor UI
         run: python scripts/brand_polystudio.py upstream/rustudio
 
