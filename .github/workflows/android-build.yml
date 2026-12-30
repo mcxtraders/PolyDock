@@ -118,6 +118,8 @@ jobs:
             'https://github.com/simfeo/blender/releases/download/v5.3.0-android.20261130/blender-5.3.0-android.apk' \
             -o "$BLENDER_APK"
           echo '0ab0d8455f05c927a8cdeed0426171a2222a9ae98d01768f62287507f2748e1b  /tmp/blender-5.3.0-android.apk' | sha256sum -c -
+          echo "Inspecting upstream APK payload layout:"
+          unzip -Z1 "$BLENDER_APK" | grep -Ei 'runtime|\.zip$|libblender|libpython3_13|arm64-v8a' | head -n 160 || true
           python scripts/stage_blender_android.py --apk "$BLENDER_APK" --output app/src/main/blenderGenerated
 
       - name: Set up Gradle 8.13
