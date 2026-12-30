@@ -2,43 +2,31 @@
 
 ## Device evidence
 
-Target device: Infinix X6853, Android SDK 36, ARM64.
+Target device: Infinix X6853, Android 16 / SDK 36, ARM64.
 
-The supplied diagnostic log shows that the PolyDock launcher successfully calls
-`startActivity()` and that RuStudio's native Activity reaches
-`onCreate completed` with `nativeLibLoaded=true`. It also records repeated
-`CRASH` exits for the main `com.mcxtraders.polydock` process and
-`SIGNALED` exits for `com.mcxtraders.polydock:rustudio`.
+The user has confirmed that the current PolyDock build launches and runs without the previously observed crash. This is a user-reported physical-device result, separate from CI validation.
 
-These records do not include a Java exception, native tombstone, or backtrace.
-The process-exit reason alone is insufficient to identify the root cause.
+The earlier diagnostic log showed the PolyDock launcher successfully calling `startActivity()` and RuStudio reaching `onCreate completed` with `nativeLibLoaded=true`. It also recorded main-process CRASH exits and RuStudio-process SIGNALED exits without a Java exception, native tombstone, or backtrace.
 
 ## Important upstream behavior
 
-The pinned RuStudio Activity intentionally calls `android.os.Process.killProcess()`
-and `System.exit(0)` from `onDestroy()`. Its source comment explains this is
-used because calling `NativeActivity.super.onDestroy()` can deadlock the native
-winit runtime. Therefore a `SIGNALED` exit for the `:rustudio` process may be
-an intentional teardown. It must not be treated as proof of a crash without the
-matching Activity lifecycle checkpoints.
+The pinned RuStudio Activity intentionally calls `android.os.Process.killProcess()` and `System.exit(0)` from `onDestroy()`. Its source comment explains this is used because calling `NativeActivity.super.onDestroy()` can deadlock the native winit runtime. A SIGNALED exit for `:rustudio` alone is therefore not proof of a native crash.
 
-## Diagnostics added in this branch
+## Diagnostics and packaging validation
 
-- Record RuStudio `onStart`, `onResume`, `onPause`, window-focus, and
-  `onDestroy` transitions to the persistent native startup log.
-- Record an explicit checkpoint immediately before the upstream intentional
-  process termination in `onDestroy()`.
-- Include the PolyDock process name and PID in its launcher diagnostic header.
-- Attempt to preserve up to 256 KiB of Android's retained process-exit trace.
-- Explicitly record when Android supplies no trace, an empty trace, or a read
-  failure instead of silently omitting that evidence.
-- Keep the existing native library, asset, and Activity startup checkpoints.
+- Record RuStudio `onStart`, `onResume`, `onPause`, window-focus, and `onDestroy` transitions.
+- Record a checkpoint immediately before the upstream intentional process termination.
+- Include the PolyDock process name and PID in launcher diagnostics.
+- Preserve up to 256 KiB of Android's retained process-exit trace and record missing/empty/read-failure states.
+- CI validates every APK ZIP entry with `unzip -t`, verifies the debug APK signature with `apksigner`, checks alignment, and prints SHA-256 hashes.
+- GitHub Actions run #122 completed successfully on commit `d37ab5d`.
 
-## Validation boundary
+## Current status
 
-CI can verify that the patch applies to the pinned RuStudio source and that the
-integrated ARM64 APK builds. It cannot reproduce the Infinix device crash.
-The root cause remains open until a new diagnostic APK is installed and the
-lifecycle/exit trace from the device is reviewed.
+- [x] User-reported PolyDock launch/runtime without the previously observed crash.
+- [x] ARM64 APK build and packaging checks pass in CI.
+- [x] APK ZIP integrity and debug-signature checks pass in CI.
+- [ ] Full device regression matrix: repeated cold/warm launch, background/foreground, rotation/configuration changes, storage permission persistence, and engine handoff.
+- [ ] Release signing and distribution readiness.
 
-Do not mark M6 device stability as passed based on CI packaging alone.
+The crash blocker is considered cleared based on the user's device confirmation. This does not imply every M6 release-readiness gate or every engine integration is complete.
