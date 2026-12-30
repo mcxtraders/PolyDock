@@ -2,7 +2,7 @@ name: PolyDock Android + RuStudio integration
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "fix/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -56,6 +56,15 @@ jobs:
 
       - name: Instrument pinned RuStudio Activity startup
         run: python scripts/patch_rustudio_diagnostics.py upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/RustudioActivity.java
+
+      - name: Verify RuStudio lifecycle diagnostics were injected
+        run: |
+          SOURCE=upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/RustudioActivity.java
+          grep -q 'onStart entered' "$SOURCE"
+          grep -q 'onResume entered' "$SOURCE"
+          grep -q 'onPause entered' "$SOURCE"
+          grep -q 'onDestroy entered' "$SOURCE"
+          grep -q 'intentional process termination; killProcess follows' "$SOURCE"
 
       - name: Apply PolyStudio branding to upstream editor UI
         run: python scripts/brand_polystudio.py upstream/rustudio
