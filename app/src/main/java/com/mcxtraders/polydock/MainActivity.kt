@@ -213,9 +213,22 @@ private fun PolyDockHome() {
             EngineCard(
                 title = "Blender ARM64",
                 subtitle = "3D modeling · materials · rigging · animation",
-                status = "Runtime integration pending",
-                detail = "PolyDock's allowlisted scene bridge is prepared. A compatible Android Blender build is still required."
+                status = "Bundled in APK · device QA pending",
+                detail = "Blender 5.3 Android ARM64 runtime is packaged inside PolyDock. First launch extracts its private runtime files; landscape mode is used."
             )
+            Button(
+                onClick = {
+                    RuStudioDiagnostics.record(context, "BLENDER_LAUNCH_REQUEST", "Launch Blender button pressed")
+                    runCatching {
+                        context.startActivity(Intent().setClassName(context, "org.blender.blender.BlenderActivity"))
+                        RuStudioDiagnostics.record(context, "BLENDER_LAUNCH_RETURNED", "Blender NativeActivity launch accepted")
+                    }.onFailure { failure ->
+                        RuStudioDiagnostics.record(context, "BLENDER_LAUNCH_FAILED", failure.javaClass.name + ": " + (failure.message ?: "no message"))
+                        android.widget.Toast.makeText(context, "Blender could not start: " + (failure.message ?: "runtime unavailable"), android.widget.Toast.LENGTH_LONG).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Launch Blender") }
             EngineCard(
                 title = "PolyStudio",
                 subtitle = "Roblox editor · Luau · physics · play testing",
@@ -409,7 +422,7 @@ private fun PolyDockHome() {
                     StatusLine("Workspace folder grant", "Implemented")
                     StatusLine("Blender loopback bridge", "Code added · device test pending")
                     StatusLine("PolyStudio ARM64 runtime", "Bundled by CI · launch QA pending")
-                    StatusLine("Blender runtime bundling", "Not implemented")
+                    StatusLine("Blender runtime bundling", "Bundled by CI · device QA pending")
                     StatusLine("Single-APK packaging", "CI verification pending")
                 }
             }
