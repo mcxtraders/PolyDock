@@ -89,6 +89,7 @@ The CI workflow installs Gradle and Android SDK packages. A Gradle wrapper has n
 - **M5:** Verified asset exchange and RuStudio file handoff implemented in code; format conversion, broad format compatibility, and physical-device QA remain pending.
 - **M5.3:** Verified asset handoff into RuStudio via its supported ACTION_VIEW import path; CI and user-reported device launch passed.
 - **M5.4:** MCP JSON-RPC validation and protocol test coverage; end-to-end assistant and Blender runtime remain separate integration gates.
-- **M6:** CI builds and payload-checks both debug and unsigned release ARM64 APKs. Signing, full device QA, and final release readiness remain pending.
+- **M6:** ARM64 APK packaging, ZIP integrity, debug-signature, and alignment checks pass in CI. The user confirmed the previously observed crash is cleared on the Infinix X6853; broader regression QA and release signing remain pending.
+- **M7:** End-to-end assistant + supported 3D runtime + verified Blender-to-RuStudio asset workflow. See `docs/M7_END_TO_END_WORKSTATION.md`; each integration has explicit device acceptance gates and is not considered complete from protocol tests alone.
 
 See `docs/architecture/overview.md`, `docs/architecture/mcp-3d-bridge.md`, `docs/compatibility/engine-integration-status.md`, and `docs/licensing/README.md`.
