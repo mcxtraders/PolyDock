@@ -26,6 +26,8 @@ android {
             java.srcDir("src/main/rustudioGenerated/java")
             assets.srcDir("src/main/rustudioGenerated/assets")
             jniLibs.srcDir("src/main/rustudioGenerated/jniLibs")
+            assets.srcDir("src/main/blenderGenerated/assets")
+            jniLibs.srcDir("src/main/blenderGenerated/jniLibs")
             res.srcDir("src/main/rustudioGenerated/res")
         }
     }
