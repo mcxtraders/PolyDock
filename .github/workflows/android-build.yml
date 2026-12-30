@@ -109,6 +109,15 @@ jobs:
           test -s "$STAGE/jniLibs/arm64-v8a/libc++_shared.so"
           test -s "$STAGE/assets/resources/api-dump.json"
 
+      - name: Download and stage pinned Blender Android ARM64 runtime
+        run: |
+          BLENDER_APK=/tmp/blender-5.3.0-android.apk
+          curl -fL --retry 3 --retry-all-errors \
+            'https://github.com/simfeo/blender/releases/download/v5.3.0-android.20261130/blender-5.3.0-android.apk' \
+            -o "$BLENDER_APK"
+          echo '0ab0d8455f05c927a8cdeed0426171a2222a9ae98d01768f62287507f2748e1b  /tmp/blender-5.3.0-android.apk' | sha256sum -c -
+          python scripts/stage_blender_android.py --apk "$BLENDER_APK" --output app/src/main/blenderGenerated
+
       - name: Set up Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -126,16 +135,21 @@ jobs:
             # Validate every compressed entry; listing the central directory alone is insufficient.
             unzip -t "$APK"
             unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/libblender.so'
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/libpython3_13_bin.so'
+            unzip -l "$APK" | grep -q 'assets/blender_runtime.zip'
+            unzip -l "$APK" | grep -q 'assets/blender-runtime.json'
             unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
             unzip -l "$APK" | grep -q 'classes'
             unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
             unzip -l "$APK" | grep -q 'assets/licenses/RUSTUDIO-GPL-3.0.txt'
+            unzip -l "$APK" | grep -q 'assets/licenses/BLENDER-COPYING.txt'
             "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK"
             if [[ "$APK" == */debug/* ]]; then
               "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
             fi
             sha256sum "$APK"
-            echo "Verified integrated RuStudio APK: $APK"
+            echo "Verified integrated RuStudio + Blender APK: $APK"
           done
           LLVM_READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$LLVM_READELF" -lW app/src/main/rustudioGenerated/jniLibs/arm64-v8a/librustudio_android.so > /tmp/rustudio-program-headers.txt
