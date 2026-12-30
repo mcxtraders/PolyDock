@@ -31,7 +31,14 @@ android {
             res.srcDir("src/main/rustudioGenerated/res")
         }
     }
-    packaging { jniLibs { useLegacyPackaging = true } }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            // Both native runtimes ship the same NDK C++ runtime filename.
+            // Package a single copy; both libraries use the Android libc++ ABI.
+            pickFirsts += setOf("**/libc++_shared.so")
+        }
+    }
 }
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
