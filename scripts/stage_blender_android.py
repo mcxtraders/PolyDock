@@ -20,7 +20,7 @@ SOURCE_COMMIT = "ee5957e36dc9330f84fa0b8569748f98b05233d9"
 ABI_PREFIX = "lib/arm64-v8a/"
 REQUIRED_LIBS = {
     "libblender.so",
-    "libpython3_13_bin.so",
+    "libpython3.13.so",
     "libc++_shared.so",
 }
 
@@ -37,6 +37,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apk", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--python-launcher", required=True, type=Path)
     args = parser.parse_args()
 
     actual = sha256(args.apk)
@@ -115,10 +116,17 @@ def main() -> None:
         if not native_entries:
             raise SystemExit("No ARM64 native libraries found in Blender APK")
 
+        if not args.python_launcher.is_file() or args.python_launcher.stat().st_size == 0:
+            raise SystemExit(f"Python launcher is missing or empty: {args.python_launcher}")
+
         for entry in native_entries:
             destination = native_out / Path(entry).name
             with apk.open(entry) as source, destination.open("wb") as target:
                 shutil.copyfileobj(source, target)
+
+        launcher_name = "libpython3_13_bin.so"
+        shutil.copy2(args.python_launcher, native_out / launcher_name)
+        native_names.add(launcher_name)
 
         runtime_path = assets_out / "blender_runtime.zip"
         runtime_path.write_bytes(runtime_bytes)
