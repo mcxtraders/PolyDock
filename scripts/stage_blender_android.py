@@ -17,7 +17,6 @@ EXPECTED_SHA256 = "0ab0d8455f05c927a8cdeed0426171a2222a9ae98d01768f62287507f2748
 RELEASE_TAG = "v5.3.0-android.20261130"
 SOURCE_COMMIT = "ee5957e36dc9330f84fa0b8569748f98b05233d9"
 ABI_PREFIX = "lib/arm64-v8a/"
-RUNTIME_ENTRY = "assets/blender_runtime.zip"
 REQUIRED_LIBS = {
     "libblender.so",
     "libpython3_13_bin.so",
@@ -56,12 +55,25 @@ def main() -> None:
             raise SystemExit(f"Corrupt Blender APK entry: {corrupt}")
 
         names = set(apk.namelist())
-        if RUNTIME_ENTRY not in names:
-            raise SystemExit(f"Missing required Blender runtime asset: {RUNTIME_ENTRY}")
+        runtime_candidates = sorted(
+            name for name in names
+            if Path(name).name.startswith("blender_runtime") and name.lower().endswith(".zip")
+        )
+        if len(runtime_candidates) != 1:
+            runtime_related = [name for name in sorted(names) if "runtime" in name.lower() or name.lower().endswith(".zip")]
+            raise SystemExit(
+                "Expected exactly one Blender runtime ZIP, found "
+                f"{len(runtime_candidates)}. Runtime/ZIP entries in upstream APK: "
+                f"{runtime_related[:80]}. Top-level entries: "
+                f"{sorted({name.split('/')[0] for name in names})[:80]}"
+            )
+        runtime_entry = runtime_candidates[0]
 
         native_entries = sorted(
             name for name in names
-            if name.startswith(ABI_PREFIX) and name.endswith(".so")
+            if name.endswith(".so") and (
+                name.startswith(ABI_PREFIX) or "/arm64-v8a/" in name
+            )
         )
         native_names = {Path(name).name for name in native_entries}
         missing = REQUIRED_LIBS - native_names
@@ -76,7 +88,7 @@ def main() -> None:
                 shutil.copyfileobj(source, target)
 
         runtime_path = assets_out / "blender_runtime.zip"
-        with apk.open(RUNTIME_ENTRY) as source, runtime_path.open("wb") as target:
+        with apk.open(runtime_entry) as source, runtime_path.open("wb") as target:
             shutil.copyfileobj(source, target)
 
     with zipfile.ZipFile(runtime_path) as runtime:
@@ -100,6 +112,7 @@ def main() -> None:
         "source_apk_sha256": actual,
         "abi": "arm64-v8a",
         "native_libraries": sorted(native_names),
+        "runtime_archive_source": runtime_entry,
         "runtime_archive": "blender_runtime.zip",
         "runtime_archive_bytes": runtime_path.stat().st_size,
     }
