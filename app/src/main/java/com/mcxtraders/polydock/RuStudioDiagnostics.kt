@@ -130,11 +130,16 @@ internal object RuStudioDiagnostics {
         runCatching {
             val file = File(context.filesDir, FILE_NAME)
             val startupFile = File(context.filesDir, "rustudio-native-startup.log")
+            val fatalFile = File(context.filesDir, "polydock-fatal-crash.log")
             val mainLines = if (file.exists()) file.readLines().takeLast(35) else emptyList()
             val startupLines = if (startupFile.exists()) {
                 listOf("[RuStudio NativeActivity startup checkpoints]") + startupFile.readLines().takeLast(80)
             } else emptyList()
-            (mainLines + startupLines).joinToString("\n").ifBlank { "No RuStudio launch attempts recorded yet." }
+            val fatalLines = if (fatalFile.exists()) {
+                listOf("[PolyDock fatal Java exception trace]") + fatalFile.readLines().takeLast(120)
+            } else emptyList()
+            (mainLines + startupLines + fatalLines).joinToString("\n")
+                .ifBlank { "No PolyDock or RuStudio launch diagnostics recorded yet." }
         }.getOrElse { "Unable to read diagnostic log: ${it.message}" }
     }
 }
