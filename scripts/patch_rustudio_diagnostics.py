@@ -132,6 +132,100 @@ source = source.replace(old_call, "\n".join([
     '        polydockCheckpoint("onCreate completed", null);',
 ]))
 
+
+# Record Activity lifecycle transitions, including the upstream intentional process
+# termination in onDestroy. This distinguishes normal teardown from a native crash.
+lifecycle_patches = [
+    ("""    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!isTestLoopLaunch) {
+            startKeepAliveService();
+        }
+    }
+""", """    @Override
+    protected void onStart() {
+        polydockCheckpoint("onStart entered", null);
+        super.onStart();
+        if (!isTestLoopLaunch) {
+            startKeepAliveService();
+        }
+        polydockCheckpoint("onStart completed", null);
+    }
+"""),
+    ("""    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!imeDesired && lastImeHeightDp <= 10.0f) {
+            applyImmersiveMode();
+        }
+        browserPanel.onResume();
+        pushClipboardHasTextToNative();
+    }
+""", """    @Override
+    protected void onResume() {
+        polydockCheckpoint("onResume entered", null);
+        super.onResume();
+        if (!imeDesired && lastImeHeightDp <= 10.0f) {
+            applyImmersiveMode();
+        }
+        browserPanel.onResume();
+        pushClipboardHasTextToNative();
+        polydockCheckpoint("onResume completed", null);
+    }
+"""),
+    ("""    @Override
+    protected void onPause() {
+        browserPanel.onPause();
+        releaseHardwareMouseCapture(false);
+        super.onPause();
+    }
+""", """    @Override
+    protected void onPause() {
+        polydockCheckpoint("onPause entered", null);
+        browserPanel.onPause();
+        releaseHardwareMouseCapture(false);
+        super.onPause();
+        polydockCheckpoint("onPause completed", null);
+    }
+"""),
+    ("""    @Override
+    protected void onDestroy() {
+        browserPanel.destroy();
+""", """    @Override
+    protected void onDestroy() {
+        polydockCheckpoint("onDestroy entered", null);
+        browserPanel.destroy();
+"""),
+    ("""        android.os.Process.killProcess(android.os.Process.myPid());
+        System.exit(0);
+""", """        polydockCheckpoint("onDestroy intentional process termination; killProcess follows", null);
+        android.os.Process.killProcess(android.os.Process.myPid());
+        System.exit(0);
+"""),
+    ("""    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+""", """    public void onWindowFocusChanged(boolean hasFocus) {
+        polydockCheckpoint("onWindowFocusChanged hasFocus=" + hasFocus, null);
+        super.onWindowFocusChanged(hasFocus);
+"""),
+]
+for old_lifecycle, new_lifecycle in lifecycle_patches:
+    if source.count(old_lifecycle) != 1:
+        raise SystemExit("Lifecycle source did not match pinned upstream exactly.")
+    source = source.replace(old_lifecycle, new_lifecycle)
+
+# Fail the CI patch step if any critical lifecycle marker was not injected.
+for marker in (
+    'polydockCheckpoint("onStart entered", null);',
+    'polydockCheckpoint("onResume entered", null);',
+    'polydockCheckpoint("onPause entered", null);',
+    'polydockCheckpoint("onDestroy entered", null);',
+    'polydockCheckpoint("onDestroy intentional process termination; killProcess follows", null);',
+):
+    if marker not in source:
+        raise SystemExit("Missing required RuStudio lifecycle checkpoint: " + marker)
+
 path.write_text(source, encoding="utf-8")
 print(f"Patched {path}")
 print("RuStudio startup checkpoints are enabled; ambiguous upstream call sites were left untouched.")
