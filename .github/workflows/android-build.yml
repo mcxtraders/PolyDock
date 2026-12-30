@@ -37,8 +37,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Validate Blender add-on syntax
-        run: python -m py_compile integrations/blender_addon/polydock_bridge.py
+      - name: Validate Blender add-on and runtime staging scripts
+        run: |
+          python -m py_compile integrations/blender_addon/polydock_bridge.py
+          python -m py_compile scripts/stage_blender_android.py
 
       - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v3
@@ -144,6 +146,8 @@ jobs:
             unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
             unzip -l "$APK" | grep -q 'assets/licenses/RUSTUDIO-GPL-3.0.txt'
             unzip -l "$APK" | grep -q 'assets/licenses/BLENDER-COPYING.txt'
+            unzip -l "$APK" | grep -q 'assets/licenses/BLENDER-GPL-2.0-or-later.txt'
+            unzip -l "$APK" | grep -q 'assets/licenses/BLENDER-THIRD-PARTY-LICENSES.md'
             "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK"
             if [[ "$APK" == */debug/* ]]; then
               "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
