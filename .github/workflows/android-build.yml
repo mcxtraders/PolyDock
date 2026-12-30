@@ -2,9 +2,9 @@ name: PolyDock Android + RuStudio integration
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "fix/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**"]
   workflow_dispatch:
 
 permissions:
@@ -57,6 +57,25 @@ jobs:
       - name: Instrument pinned RuStudio Activity startup
         run: python scripts/patch_rustudio_diagnostics.py upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/RustudioActivity.java
 
+      - name: Verify RuStudio lifecycle diagnostics were injected
+        run: |
+          SOURCE=upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/RustudioActivity.java
+          grep -q 'onStart entered' "$SOURCE"
+          grep -q 'onResume entered' "$SOURCE"
+          grep -q 'onPause entered' "$SOURCE"
+          grep -q 'onDestroy entered' "$SOURCE"
+          grep -q 'intentional process termination; killProcess follows' "$SOURCE"
+
+      - name: Repair RuStudio foreground notification icon
+        run: python scripts/patch_rustudio_notification.py upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/KeepAliveService.java
+
+      - name: Verify foreground notification requirements
+        run: |
+          SERVICE=upstream/rustudio/tools/android/java/io/github/rippelz/rustudio/KeepAliveService.java
+          grep -q 'b.setSmallIcon(icon != 0 ? icon : android.R.drawable.stat_notify_sync);' "$SERVICE"
+          grep -q 'new Notification.Builder(this, CHANNEL_ID)' "$SERVICE"
+          grep -q 'nm.createNotificationChannel(ch)' "$SERVICE"
+
       - name: Apply PolyStudio branding to upstream editor UI
         run: python scripts/brand_polystudio.py upstream/rustudio
 
@@ -98,17 +117,25 @@ jobs:
       - name: Run unit tests and assemble integrated debug APK
         run: gradle --no-daemon clean testDebugUnitTest assembleDebug assembleRelease
 
-      - name: Verify RuStudio payload in debug and release APKs
+      - name: Verify APK integrity, signing, alignment, and RuStudio payload
+        shell: bash
         run: |
+          set -euo pipefail
           for APK in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk; do
             test -s "$APK"
+            # Validate every compressed entry; listing the central directory alone is insufficient.
+            unzip -t "$APK"
             unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
             unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
             unzip -l "$APK" | grep -q 'classes'
             unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
             unzip -l "$APK" | grep -q 'assets/licenses/RUSTUDIO-GPL-3.0.txt'
             "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$APK"
-            echo "Verified integrated RuStudio payload: $APK"
+            if [[ "$APK" == */debug/* ]]; then
+              "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+            fi
+            sha256sum "$APK"
+            echo "Verified integrated RuStudio APK: $APK"
           done
           LLVM_READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$LLVM_READELF" -lW app/src/main/rustudioGenerated/jniLibs/arm64-v8a/librustudio_android.so > /tmp/rustudio-program-headers.txt
