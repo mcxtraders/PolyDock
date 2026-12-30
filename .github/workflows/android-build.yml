@@ -119,6 +119,19 @@ jobs:
             'https://github.com/simfeo/blender/releases/download/v5.3.0-android.20261130/blender-5.3.0-android.apk' \
             -o "$BLENDER_APK"
           echo '0ab0d8455f05c927a8cdeed0426171a2222a9ae98d01768f62287507f2748e1b  /tmp/blender-5.3.0-android.apk' | sha256sum -c -
+          mkdir -p build/launcher/libs
+          unzip -o -j "$BLENDER_APK" 'lib/arm64-v8a/*' -d build/launcher/libs
+          TC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -s build/launcher/libs/libpython3.13.so
+          "$TC/llvm-nm" -D --defined-only build/launcher/libs/libpython3.13.so | grep -w 'Py_BytesMain'
+          "$TC/aarch64-linux-android26-clang" \
+            -fPIE -pie scripts/python_launcher.c \
+            -o build/launcher/libpython3_13_bin.so \
+            -Lbuild/launcher/libs -Wl,--no-as-needed -lpython3.13 \
+            -Wl,-rpath,'$ORIGIN' -Wl,-z,defs -Wl,-z,max-page-size=16384
+          test -s build/launcher/libpython3_13_bin.so
+          "$TC/llvm-readelf" -h build/launcher/libpython3_13_bin.so | grep -q 'AArch64'
+          "$TC/llvm-readelf" -d build/launcher/libpython3_13_bin.so | grep -q 'libpython3.13.so'
           echo "Inspecting upstream APK payload layout:"
           unzip -Z1 "$BLENDER_APK" | grep -Ei 'runtime|\.zip$|libblender|libpython3_13|arm64-v8a' | head -n 160 || true
           python scripts/stage_blender_android.py --apk "$BLENDER_APK" --output app/src/main/blenderGenerated --python-launcher build/launcher/libpython3_13_bin.so
