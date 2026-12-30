@@ -69,23 +69,46 @@ internal object RuStudioDiagnostics {
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         runCatching {
-                            exit.traceInputStream?.use { input ->
-                                val output = java.io.ByteArrayOutputStream()
-                                val buffer = ByteArray(4096)
-                                var remaining = 32768
-                                while (remaining > 0) {
-                                    val count = input.read(buffer, 0, minOf(buffer.size, remaining))
-                                    if (count <= 0) break
-                                    output.write(buffer, 0, count)
-                                    remaining -= count
-                                }
-                                val trace = output.toString(Charsets.UTF_8.name()).trim()
-                                if (trace.isNotEmpty()) {
-                                    record(context, "PROCESS_EXIT_TRACE", trace)
+                            val traceStream = exit.traceInputStream
+                            if (traceStream == null) {
+                                record(
+                                    context,
+                                    "PROCESS_EXIT_TRACE_UNAVAILABLE",
+                                    "process=${exit.processName}; reason=$reason; Android supplied no trace stream"
+                                )
+                            } else {
+                                traceStream.use { input ->
+                                    val output = java.io.ByteArrayOutputStream()
+                                    val buffer = ByteArray(8192)
+                                    var remaining = 262144
+                                    while (remaining > 0) {
+                                        val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                                        if (count <= 0) break
+                                        output.write(buffer, 0, count)
+                                        remaining -= count
+                                    }
+                                    val trace = output.toString(Charsets.UTF_8.name()).trim()
+                                    if (trace.isNotEmpty()) {
+                                        record(
+                                            context,
+                                            "PROCESS_EXIT_TRACE",
+                                            "process=${exit.processName}; reason=$reason; bytes=${output.size()}\n$trace"
+                                        )
+                                    } else {
+                                        record(
+                                            context,
+                                            "PROCESS_EXIT_TRACE_EMPTY",
+                                            "process=${exit.processName}; reason=$reason; Android supplied an empty trace"
+                                        )
+                                    }
                                 }
                             }
                         }.onFailure {
-                            record(context, "TRACE_READ_FAILED", it.message ?: it.javaClass.simpleName)
+                            record(
+                                context,
+                                "TRACE_READ_FAILED",
+                                "process=${exit.processName}; reason=$reason; ${it.javaClass.name}: ${it.message ?: "unknown error"}"
+                            )
                         }
                     }
                     newestTimestamp = maxOf(newestTimestamp, exit.timestamp)
