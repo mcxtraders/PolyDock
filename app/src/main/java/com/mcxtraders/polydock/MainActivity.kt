@@ -53,6 +53,8 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        PolyDockCrashDiagnostics.install(this)
+        RuStudioDiagnostics.record(this, "POLYDOCK_STARTUP", "Fatal Java exception handler installed; process=" + android.app.Application.getProcessName() + "; pid=" + android.os.Process.myPid())
         super.onCreate(savedInstanceState)
         RuStudioDiagnostics.recordRecentProcessExits(this)
         RuStudioDiagnostics.record(this, "POLYDOCK_PROCESS", "MainActivity onCreate; process=${android.app.Application.getProcessName()}; pid=${android.os.Process.myPid()}; SDK=${android.os.Build.VERSION.SDK_INT}; device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}; ABIs=${android.os.Build.SUPPORTED_ABIS.joinToString()}")
