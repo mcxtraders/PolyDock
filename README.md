@@ -8,10 +8,10 @@ PolyDock brings 3D creation, Roblox development, and AI-assisted coding into one
 
 - **Platform:** Android ARM64 first.
 - **App shell:** Kotlin + Jetpack Compose.
-- **3D engine:** Blender ARM64 Android build, subject to a verified packaging and lifecycle strategy.
+- **3D engine:** Blender ARM64 Android runtime, bundled into the same PolyDock APK (no second app install or in-app Blender download).
 - **Roblox engine:** RuStudio, the native Rust Roblox Studio alternative.
 - **Assistant:** Claude Code in Assistant mode — explain selected code, inspect explicitly selected files, and suggest snippets or diffs. No silent project-file edits or terminal execution.
-- **Distribution goal:** One APK, only if native dependencies, licenses, and memory constraints permit it.
+- **Distribution goal:** One APK, subject to native dependency, licensing, size, and device-memory validation.
 
 ## Current implementation
 
@@ -27,13 +27,13 @@ Implemented in the current development branch:
 - Blender add-on with a loopback-only socket listener, temporary 256-bit pairing token, and main-thread request queue.
 - MCP JSON-RPC dispatcher and typed tool catalog for five Blender scene operations.
 - JSON-RPC envelope/parameter validation and dispatcher tests; Android-side and Blender-side allowlists reject arbitrary Python execution.
-- CI assembles both ARM64 debug and unsigned release APK variants and verifies the bundled RuStudio native payload in each.
+- CI assembles ARM64 debug and unsigned release APK variants and verifies the bundled RuStudio native payload in each.
+- User-confirmed crash-free device test for build #129 on Infinix X6853 / Android 16.
 
 Not yet implemented or verified:
-- Blender Android engine bundled into PolyDock.
-- RuStudio source-level embedding into the same APK.
+- Blender Android runtime merged into the PolyDock APK. The candidate and exact source/binary pin are documented in `docs/M7.2_BLENDER_BUNDLED_RUNTIME.md`.
+- Blender Activity/SDL support and native runtime payload integrated into the PolyDock app module.
 - A real Claude Code/Assistant runtime connected to the MCP endpoint; the current endpoint and tool dispatcher are protocol foundations, not a completed assistant.
-- A compatible Blender Android runtime; the Blender add-on/client loopback path cannot edit the bundled RuStudio scene.
 - Automatic asset format conversion/export and live RuStudio scene API integration.
 - Signed release distribution and full on-device stability/performance validation.
 
@@ -48,7 +48,7 @@ The initial tool set is intentionally limited:
 
 No arbitrary Python, shell, unrestricted filesystem, or network-facing scene execution tool is exposed.
 
-The Android dispatcher and loopback Streamable HTTP POST adapter are implemented and covered by protocol-level tests. The endpoint is not yet connected to Claude Code or another assistant runtime, and the current Android app does not bundle Blender. This is not yet a working end-to-end assistant-to-3D-editor pipeline.
+The Android dispatcher and loopback Streamable HTTP POST adapter are implemented and covered by protocol-level tests. The endpoint is not yet connected to Claude Code or another assistant runtime, and Blender is not yet bundled. This is not yet a working end-to-end assistant-to-3D-editor pipeline.
 
 ## Blender → Roblox workflow
 
@@ -84,12 +84,12 @@ The CI workflow installs Gradle and Android SDK packages. A Gradle wrapper has n
 
 - **M0/M1:** Android foundation and CI.
 - **M2:** Workspace and user-authorized file access.
-- **M3:** Blender bridge + MCP protocol core; validate against a compatible Android Blender build.
+- **M3:** Blender bridge + MCP protocol core.
 - **M4:** RuStudio packaging/lifecycle and GPL-3.0 audit.
 - **M5:** Verified asset exchange and RuStudio file handoff implemented in code; format conversion, broad format compatibility, and physical-device QA remain pending.
 - **M5.3:** Verified asset handoff into RuStudio via its supported ACTION_VIEW import path; CI and user-reported device launch passed.
 - **M5.4:** MCP JSON-RPC validation and protocol test coverage; end-to-end assistant and Blender runtime remain separate integration gates.
 - **M6:** ARM64 APK packaging, ZIP integrity, debug-signature, and alignment checks pass in CI. The user confirmed the previously observed crash is cleared on the Infinix X6853; broader regression QA and release signing remain pending.
-- **M7:** End-to-end assistant + supported 3D runtime + verified Blender-to-RuStudio asset workflow. See `docs/M7_END_TO_END_WORKSTATION.md`; each integration has explicit device acceptance gates and is not considered complete from protocol tests alone.
+- **M7:** Bundle Blender into the same PolyDock APK, validate Blender-to-RuStudio asset exchange, then complete assistant interoperability and device QA. See `docs/M7_END_TO_END_WORKSTATION.md` and `docs/M7.2_BLENDER_BUNDLED_RUNTIME.md`.
 
 See `docs/architecture/overview.md`, `docs/architecture/mcp-3d-bridge.md`, `docs/compatibility/engine-integration-status.md`, and `docs/licensing/README.md`.
