@@ -49,7 +49,7 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018'
+          sdkmanager --channel=3 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.14904198-beta1'
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -84,7 +84,7 @@ jobs:
       - name: Build and stage RuStudio Android runtime
         working-directory: upstream/rustudio
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.14904198-beta1"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
           export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
           export CXX_aarch64_linux_android="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang++"
@@ -97,10 +97,7 @@ jobs:
           mkdir -p "$STAGE/java" "$STAGE/assets/resources" "$STAGE/jniLibs/arm64-v8a" "$STAGE/res/xml"
           cp -R upstream/rustudio/tools/android/java/io "$STAGE/java/"
           cp upstream/rustudio/target/aarch64-linux-android/release-android/librustudio_android.so "$STAGE/jniLibs/arm64-v8a/"
-          # Rustudio's Android native library links against the NDK shared C++ runtime.
-          CXX_RUNTIME="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
-          test -s "$CXX_RUNTIME"
-          cp "$CXX_RUNTIME" "$STAGE/jniLibs/arm64-v8a/"
+          # Blender's pinned NDK r30 libc++_shared.so is the single C++ runtime packaged for both engines.
           cp upstream/rustudio/api-dump.json "$STAGE/assets/resources/"
           if [ -d upstream/rustudio/plugins ]; then cp -R upstream/rustudio/plugins "$STAGE/assets/resources/plugins"; fi
           cp upstream/rustudio/tools/android/data_extraction_rules.xml "$STAGE/res/xml/"
@@ -108,30 +105,36 @@ jobs:
           cp upstream/rustudio/LICENSE "$STAGE/assets/licenses/RUSTUDIO-GPL-3.0.txt"
           test -s "$STAGE/java/io/github/rippelz/rustudio/RustudioActivity.java"
           test -s "$STAGE/jniLibs/arm64-v8a/librustudio_android.so"
-          test -s "$STAGE/jniLibs/arm64-v8a/libc++_shared.so"
           test -s "$STAGE/assets/resources/api-dump.json"
+          "$ANDROID_HOME/ndk/30.0.14904198-beta1/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$STAGE/jniLibs/arm64-v8a/librustudio_android.so" | grep -q 'libc++_shared.so'
 
       - name: Download and stage pinned Blender Android ARM64 runtime
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.14904198-beta1"
           BLENDER_APK=/tmp/blender-5.3.0-android.apk
           curl -fL --retry 3 --retry-all-errors \
             'https://github.com/simfeo/blender/releases/download/v5.3.0-android.20261130/blender-5.3.0-android.apk' \
             -o "$BLENDER_APK"
           echo '0ab0d8455f05c927a8cdeed0426171a2222a9ae98d01768f62287507f2748e1b  /tmp/blender-5.3.0-android.apk' | sha256sum -c -
-          mkdir -p build/launcher/libs
-          unzip -o -j "$BLENDER_APK" 'lib/arm64-v8a/*' -d build/launcher/libs
+          mkdir -p build/launcher/libs build/launcher
+          unzip -o -j "$BLENDER_APK" 'lib/arm64-v8a/libpython3.13.so' -d build/launcher/libs
           TC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           test -s build/launcher/libs/libpython3.13.so
           "$TC/llvm-nm" -D --defined-only build/launcher/libs/libpython3.13.so | grep -w 'Py_BytesMain'
           "$TC/aarch64-linux-android26-clang" \
             -fPIE -pie scripts/python_launcher.c \
             -o build/launcher/libpython3_13_bin.so \
-            -Lbuild/launcher/libs -Wl,--no-as-needed -lpython3.13 \
-            -Wl,-rpath,'$ORIGIN' -Wl,-z,defs -Wl,-z,max-page-size=16384
+            -ldl -Wl,-z,defs -Wl,-z,max-page-size=16384
           test -s build/launcher/libpython3_13_bin.so
+          test "$(stat -c %s build/launcher/libpython3_13_bin.so)" -lt 1048576
+          file build/launcher/libpython3_13_bin.so | grep -Eqi 'pie executable.*ARM aarch64'
+          "$TC/llvm-readelf" -l build/launcher/libpython3_13_bin.so | grep -q 'INTERP'
           "$TC/llvm-readelf" -h build/launcher/libpython3_13_bin.so | grep -q 'AArch64'
-          "$TC/llvm-readelf" -d build/launcher/libpython3_13_bin.so | grep -q 'libpython3.13.so'
+          if "$TC/llvm-readelf" -d build/launcher/libpython3_13_bin.so | grep -q 'libpython3.13.so'; then
+            echo 'Launcher must resolve libpython3.13.so through dlopen, not DT_NEEDED' >&2
+            exit 1
+          fi
+          "$TC/llvm-readelf" -d build/launcher/libpython3_13_bin.so | grep -q 'libc.so'
           echo "Inspecting upstream APK payload layout:"
           unzip -Z1 "$BLENDER_APK" | grep -Ei 'runtime|\.zip$|libblender|libpython3_13|arm64-v8a' | head -n 160 || true
           python scripts/stage_blender_android.py --apk "$BLENDER_APK" --output app/src/main/blenderGenerated --python-launcher build/launcher/libpython3_13_bin.so
@@ -172,7 +175,7 @@ jobs:
             sha256sum "$APK"
             echo "Verified integrated RuStudio + Blender APK: $APK"
           done
-          LLVM_READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          LLVM_READELF="$ANDROID_HOME/ndk/30.0.14904198-beta1/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$LLVM_READELF" -lW app/src/main/rustudioGenerated/jniLibs/arm64-v8a/librustudio_android.so > /tmp/rustudio-program-headers.txt
           python - <<'PY'
           from pathlib import Path
