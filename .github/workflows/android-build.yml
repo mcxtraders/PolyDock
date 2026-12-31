@@ -130,6 +130,10 @@ jobs:
           file build/launcher/libpython3_13_bin.so | grep -Eqi 'pie executable.*ARM aarch64'
           "$TC/llvm-readelf" -l build/launcher/libpython3_13_bin.so | grep -q 'INTERP'
           "$TC/llvm-readelf" -h build/launcher/libpython3_13_bin.so | grep -q 'AArch64'
+          if "$TC/llvm-nm" -D build/launcher/libpython3_13_bin.so | grep -wq 'Py_BytesMain'; then
+            echo 'Launcher must resolve Py_BytesMain dynamically; it must not define the symbol' >&2
+            exit 1
+          fi
           if "$TC/llvm-readelf" -d build/launcher/libpython3_13_bin.so | grep -q 'libpython3.13.so'; then
             echo 'Launcher must resolve libpython3.13.so through dlopen, not DT_NEEDED' >&2
             exit 1
