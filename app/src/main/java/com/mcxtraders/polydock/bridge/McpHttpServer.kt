@@ -5,15 +5,17 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.engine.EmbeddedServer
-import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.cio.CIO
-import io.ktor.server.request.receiveText
+import io.ktor.server.cio.CIOApplicationEngine
+import io.ktor.server.request.receiveStream
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import java.io.InputStream
+import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
 /**
@@ -53,8 +55,16 @@ class McpHttpServer(
                         return@post
                     }
 
-                    val body = call.receiveText()
-                    if (body.length > MAX_REQUEST_CHARS) {
+                    val declaredLength = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                    if (declaredLength != null && declaredLength > MAX_REQUEST_BYTES) {
+                        call.respond(HttpStatusCode.PayloadTooLarge)
+                        return@post
+                    }
+
+                    val body = call.receiveStream().use { input ->
+                        readBoundedRequestBody(input, declaredLength)
+                    }
+                    if (body == null) {
                         call.respond(HttpStatusCode.PayloadTooLarge)
                         return@post
                     }
@@ -80,6 +90,17 @@ class McpHttpServer(
     }
 
     companion object {
-        private const val MAX_REQUEST_CHARS = 65_536
+        internal const val MAX_REQUEST_BYTES = 65_536
     }
+}
+
+/**
+ * Reads at most MAX_REQUEST_BYTES + 1 bytes, including for chunked requests
+ * without Content-Length. Returns null when the body exceeds the byte limit.
+ */
+internal fun readBoundedRequestBody(input: InputStream, contentLength: Long?): String? {
+    if (contentLength != null && contentLength > McpHttpServer.MAX_REQUEST_BYTES) return null
+    val bytes = input.readNBytes(McpHttpServer.MAX_REQUEST_BYTES + 1)
+    if (bytes.size > McpHttpServer.MAX_REQUEST_BYTES) return null
+    return String(bytes, StandardCharsets.UTF_8)
 }
