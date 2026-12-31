@@ -49,7 +49,7 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager --channel=3 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.14904198-beta1'
+          sdkmanager --channel=3 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.14904198'
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -84,7 +84,7 @@ jobs:
       - name: Build and stage RuStudio Android runtime
         working-directory: upstream/rustudio
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.14904198-beta1"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.14904198"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
           export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
           export CXX_aarch64_linux_android="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang++"
@@ -106,11 +106,11 @@ jobs:
           test -s "$STAGE/java/io/github/rippelz/rustudio/RustudioActivity.java"
           test -s "$STAGE/jniLibs/arm64-v8a/librustudio_android.so"
           test -s "$STAGE/assets/resources/api-dump.json"
-          "$ANDROID_HOME/ndk/30.0.14904198-beta1/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$STAGE/jniLibs/arm64-v8a/librustudio_android.so" | grep -q 'libc++_shared.so'
+          "$ANDROID_HOME/ndk/30.0.14904198/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$STAGE/jniLibs/arm64-v8a/librustudio_android.so" | grep -q 'libc++_shared.so'
 
       - name: Download and stage pinned Blender Android ARM64 runtime
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.14904198-beta1"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.14904198"
           BLENDER_APK=/tmp/blender-5.3.0-android.apk
           curl -fL --retry 3 --retry-all-errors \
             'https://github.com/simfeo/blender/releases/download/v5.3.0-android.20261130/blender-5.3.0-android.apk' \
@@ -179,7 +179,7 @@ jobs:
             sha256sum "$APK"
             echo "Verified integrated RuStudio + Blender APK: $APK"
           done
-          LLVM_READELF="$ANDROID_HOME/ndk/30.0.14904198-beta1/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          LLVM_READELF="$ANDROID_HOME/ndk/30.0.14904198/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$LLVM_READELF" -lW app/src/main/rustudioGenerated/jniLibs/arm64-v8a/librustudio_android.so > /tmp/rustudio-program-headers.txt
           python - <<'PY'
           from pathlib import Path
